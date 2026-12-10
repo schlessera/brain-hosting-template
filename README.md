@@ -80,6 +80,18 @@ The [host-uid-migration skill](.agents/skills/host-uid-migration/SKILL.md)
 guides a host operator through preparation and qualification. These documents
 do not supply the pending container or separate-UID helper implementation.
 
+## Google (Gmail)
+
+A host can connect one Google account and let its chats read and change that
+account's Gmail through brain-kit's Google host tools. Setting it up, and what
+the host keeps, who receives the mail and what disconnect cannot reach, are in
+[brain-kit's Google guide](https://github.com/schlessera/brain-kit/blob/c371e2b2829498c32648163e9e2dc019964069ce/docs/hosting/google.md).
+
+A host that connects Gmail publishes a privacy policy and Google's Limited Use
+statement. [`docs/google-privacy.md`](docs/google-privacy.md) is a template for
+that page: fill in the placeholders and publish it in the app or on a website
+that belongs to your host. It is not legal advice.
+
 ## Where the work is tracked
 
 Host/container composition work lives in

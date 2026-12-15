@@ -16,6 +16,10 @@ no copied-input fallback. The binding public contract is the
 [native storage decision](https://github.com/schlessera/brain-kit/blob/5dc2595ca07042f2e2024c95bbc361f31637559f/docs/decisions/native-brain-storage.md)
 and [released package API](https://github.com/schlessera/brain-kit/blob/5dc2595ca07042f2e2024c95bbc361f31637559f/docs/integration-contract/package-api.md#native-hosted-storage-breaking-host-requirement-1790).
 
+For the current image, see [PDF and PNG rendering](setup.md#pdf-and-png-rendering)
+for the `PUPPETEER_EXECUTABLE_PATH` setting and why
+`BRAIN_UI_CHROME_NO_SANDBOX` stays unset.
+
 ## 0.43.1 Pi patch adoption
 
 The published 0.43.1 patch repairs Pi SDK startup state routing while preserving

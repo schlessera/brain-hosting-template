@@ -30,6 +30,7 @@ const reviewed = new Map<string, string>([
   ["tests/offline.ts", "9c496eaa92b8fb146b1701e0c35ec488da3bf1700ef736f9ff586e49432ddd7c"],
   ["tests/pwa.ts", "82b72066c8d10797e74c6f3bee12f44414ebd9e2732f747e5881b174b57a735d"],
   ["tests/read-page.sh", "f4b3c1e018fdc53f1acc49920f002f5434a5a43197e1f7d30ab5a02454a29383"],
+  ["tests/render.sh", "34f2c8dbeb9e4b4bd39ba6f156623edcd2133aa628c71eb1b072f3c399670a4c"],
   ["tests/worker-intake.py", "773fe8aa4f25bb455593ae2ea679189a52a12fdb65eed6ecfe2edb0131397326"],
   ["tests/worker-intake.sh", "58a8be18d2e933a4f73f32a817ed479617d2eda1d2513799ff979a094bd0c25f"],
   ["tsconfig.json", "cde9ab29420f51e1e0cb8e6a4ce59f32f659c669f9f448391cefa115d956588d"],

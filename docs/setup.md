@@ -77,6 +77,41 @@ uses a temporary browser profile, simulated microphone and fictional
 account on loopback. It stops the server before exercising offline
 recording and sharing. No real account or microphone is needed.
 
+## PDF and PNG rendering
+
+The [image](../Dockerfile) sets `PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium`
+for the renderer. It uses full Debian Chromium so the browser, libraries
+and sandbox come from the same distribution. The pinned build supports
+the CSS margin boxes used for page numbers. Keep the matching
+`@schlessera/brain-render-puppeteer` in the frozen host install. Recheck
+the browser and fonts when updating the image.
+
+Leave `BRAIN_UI_CHROME_NO_SANDBOX` and `BRAIN_CHROME_NO_SANDBOX` unset.
+Setting either to `1` disables the browser sandbox for the CLI. The
+[server](../bin/server.ts) explicitly keeps it enabled. Qualify the
+app's seccomp profile for Chromium as well as workers. A profile that
+blocks Chromium's sandbox setup can fail at launch with a zygote error.
+
+The build runs `fc-cache -f` for the system fonts. With the image defaults
+the browser also writes to `/state/home/.cache/fontconfig`. Keep that
+directory private and writable by UID 10001, including after a restore.
+
+After building, export `WORKER_SECCOMP_PROFILE` with the path used for
+Compose. On Linux with Docker and GNU coreutils, run this from the
+checkout root on a disposable host.
+
+```sh
+sheet=$(mktemp --suffix=.png)
+sh tests/render.sh brain-host > "$sheet" && printf '%s\n' "$sheet"
+```
+
+The [check](../tests/render.sh) runs offline as the image user with no
+mounted state. It tests the image's CLI, cache access, font embedding,
+invitation pagination and footer, and reports two itinerary render times.
+Open the PNG and check for ✘ ✔ ☀ ⚠ → and a blue dolphin with no missing
+glyphs. Repeat the check after changing fonts or browser versions.
+Check the independently installed content CLI separately.
+
 ## Reading attachments in a worker
 
 The image installs Debian's ImageMagick 7 (`magick`) and Poppler

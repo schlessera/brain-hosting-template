@@ -1,0 +1,17 @@
+**
+!package.json
+!bun.lock
+!tsconfig.json
+!index.html
+!bin/server.ts
+!bin/entrypoint.sh
+!config/host-requirements.ts
+!src/client.tsx
+!src/styles.css
+!src/service-worker.ts
+!public/manifest.webmanifest
+!public/offline.html
+!scripts/build.ts
+!scripts/check-host.ts
+!branding/.keep
+!branding/name.txt

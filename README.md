@@ -36,7 +36,7 @@ yours** — the toolchain is delivered by version bump and never merges into it.
 Your brain is mounted into the container this repository builds. They meet at
 runtime, not in git.
 
-## What it will contain
+## What the foundation contains
 
 A thin deployment shell over the published `@schlessera/brain-ui-server` and
 `@schlessera/brain-ui-react` packages — **no application behaviour of its own**.
@@ -44,10 +44,12 @@ Every line of what the chat UI does lives in
 [schlessera/brain-kit](https://github.com/schlessera/brain-kit) and arrives from
 the registry.
 
-Expected: a Dockerfile, a compose file, a reverse-proxy config, branding, an
-entrypoint, and the environment contract. Extracted from a real working
-deployment rather than written from scratch, so that what ships is something
-that has actually run.
+The [build guide](docs/setup.md) describes the client and server entries,
+container, Compose, proxy and user-owned settings. Review the
+[upgrade boundary](docs/upgrading.md) and [startup checks](docs/troubleshooting.md).
+The separate native manager, worker profile and full clean-room walkthrough
+still require qualification. A first offline visit is unsupported. After an
+online load the worker precaches the client for local capture and reconnect.
 
 ## What it will not contain
 
@@ -83,7 +85,7 @@ For a standing root-worker warning or a planned user change, read
 [worker identities and migration requirements](docs/worker-identities.md).
 The [host-uid-migration skill](.agents/skills/host-uid-migration/SKILL.md)
 guides a host operator through preparation and qualification. These documents
-do not supply the pending container or separate-UID helper implementation.
+do not supply separate-UID production helpers.
 
 ## Google (Gmail)
 

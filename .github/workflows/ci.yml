@@ -19,13 +19,25 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: schlessera/brain-kit
-          ref: 603234122c1d29fe338df806b4baf7ebd6a7877b
+          ref: 008763c3f52a136be37dc31a8e39d03c34c7db3a
           path: policy
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.2"
       - name: Whole-tree public leakage gate
-        run: bun policy/scripts/check-leakage.ts host
+        working-directory: host
+        run: bun scripts/check-leakage.ts ../policy
+      - name: Reviewed shell and guard mutations
+        working-directory: host
+        run: sh tests/guards.sh ../policy
       - name: Whitespace
         working-directory: host
         run: git diff --check HEAD^ HEAD
+      - name: Frozen package build
+        working-directory: host
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run typecheck
+          bun run build
+          test -s dist/index.html
+          test -s dist/service-worker.js

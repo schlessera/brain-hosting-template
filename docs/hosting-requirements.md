@@ -1,8 +1,8 @@
 # Hosting requirements and deployment — brain-kit 0.43.0
 
 This guide covers an existing host adopting the published 0.43.0 packages.
-**This repository is still a placeholder:** it supplies no runnable Dockerfile,
-Compose file or application entrypoint. The
+**This repository is still a placeholder.** The [host build](setup.md) now
+supplies entry points and container files. The
 [generated-host specification](decisions/generated-host.md) defines their
 ownership; [extraction](https://github.com/schlessera/brain-hosting-template/issues/15),
 [native-store wiring](https://github.com/schlessera/brain-hosting-template/issues/20)

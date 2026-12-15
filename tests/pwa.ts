@@ -54,11 +54,16 @@ try {
   const page = await browser.newPage();
   await page.goto(server.url.href);
   const head = await page.evaluate(() => ({
+    viewports: Array.from(document.head.querySelectorAll<HTMLMetaElement>('meta[name="viewport"]'),
+      meta => meta.content.split(",").map(key => key.trim())),
     manifest: document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href,
     links: Array.from(document.head.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]'),
       link => Object.fromEntries(Array.from(link.attributes, attr => [attr.name, attr.value]))),
     themeColors: document.head.querySelectorAll('meta[name="theme-color"]').length,
   }));
+  assert.deepEqual(head.viewports, [[
+    "width=device-width", "initial-scale=1", "viewport-fit=cover", "interactive-widget=resizes-content",
+  ]], "The served viewport must resize content for the keyboard and preserve the existing keys");
   assert(head.manifest);
   const manifestUrl = new URL(head.manifest);
   assert.equal(manifestUrl.origin, server.url.origin);

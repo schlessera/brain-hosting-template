@@ -6,6 +6,7 @@
 !tsconfig.json
 !index.html
 !bin/server.ts
+!bin/boot-report.ts
 !bin/entrypoint.sh
 !config/host-requirements.ts
 !config/image-policy.xml

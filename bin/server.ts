@@ -16,7 +16,7 @@ const app = await createApp({
   staticRoot: "dist",
   staticImmutablePrefix: "/assets/",
   renderer,
-});
+}).catch(reportBootRefusal);
 
 const server = Bun.serve({
   hostname: process.env.HOST,
@@ -38,3 +38,30 @@ async function shutdown() {
 }
 process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
+
+function reportBootRefusal(error: unknown): never {
+  if (!(error instanceof Error) || !("status" in error)) throw error;
+  const status = error.status;
+  if (!status || typeof status !== "object" || !("available" in status) || status.available !== false ||
+      !("reason" in status) || !("detail" in status) || typeof status.detail !== "string") throw error;
+  const { reason, detail } = status;
+  const exposed = error.name === "OperationalStateInBrainError" &&
+    (reason === "database_in_brain" || reason === "private_state_in_brain");
+  const unverified = error.name === "OperationalStateAliasVerificationUnavailable" &&
+    reason === "private_state_unverified";
+  if (!exposed && !unverified) throw error;
+
+  // Authentication never started. Keep the report off the proxy and pass only
+  // the public contract fields to the reporter, never the cause or host env.
+  let page: string | null = null;
+  try {
+    const result = Bun.spawnSync([process.execPath, "--no-env-file", import.meta.dir + "/boot-report.ts"], {
+      env: { LANG: "C" }, stdin: Buffer.from(JSON.stringify({ reason, detail })), timeout: 10_000,
+    });
+    if (result.exitCode === 0) page = result.stdout.toString().trim();
+  } catch {
+    // The original diagnostic must survive a failed report write or launch.
+  }
+  console.error(JSON.stringify({ bootRefusal: reason, detail, page }));
+  process.exit(1);
+}

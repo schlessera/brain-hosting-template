@@ -16,7 +16,7 @@ FROM base AS build
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY tsconfig.json index.html ./
-COPY bin/server.ts bin/
+COPY bin/server.ts bin/boot-report.ts bin/
 COPY config/host-requirements.ts config/renderer-packs.ts config/
 COPY src/ src/
 COPY public/ public/

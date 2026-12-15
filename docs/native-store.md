@@ -230,15 +230,24 @@ jq -e '(.syscalls[] | select(.action == "SCMP_ACT_ALLOW").names) -= ["pivot_root
   "$WORKER_SECCOMP_PROFILE" > "$no_pivot"
 ```
 
-| Append after `"$BRAIN_UUID"` | Change to Docker options | Required startup diagnostic |
+| Append after `"$BRAIN_UUID"` | Change to Docker options | Required refusal |
 | --- | --- | --- |
 | `--expect-refusal default` | Omit only the seccomp option | `nsenter: reassociate to namespaces failed: Operation not permitted` |
 | `--expect-refusal pivot` | Replace the seccomp value with `"seccomp=$no_pivot"` | `bwrap: pivot_root: Operation not permitted` |
-| `--expect-refusal masked` | Omit only `--security-opt systempaths=unconfined` | `bwrap: Can't mount proc` with `Operation not permitted` |
+| `--expect-refusal masked` | Omit only `--security-opt systempaths=unconfined` | `the kernel refused the worker a fresh /proc` at boot and on a chat request |
 
-Require exit zero and `Managed startup refused before app database creation`
-for each row. The test checks the reason from the CLI version probe before
-starting a listener. The app database and turn journal must be absent.
-Maintenance and native lease ledgers can already exist. A successful boot
-or a different error fails the control. Remove the temporary profile and
-clean up each disposable fixture after shutdown.
+Require exit zero for each row. For the default and pivot controls, require
+`Managed startup refused before app database creation`. The CLI version
+probe fails before a listener starts. The app database and turn journal
+must be absent. Maintenance and native lease ledgers can already exist.
+
+With masked procfs, the maintenance worker can complete that version check
+and the server can start. Require `Managed worker refused at boot` and
+`Turn refused before initialization`. The test authenticates on loopback,
+checks that ordinary and governed workers are unavailable, then sends a
+chat request. The real worker probe must name the missing procfs requirement
+again on the socket and in status. The same zero-writer, transcript, session
+and activity checks apply. This control keeps bubblewrap lookup intact.
+A healthy listener alone cannot establish that workers can run.
+
+Remove the temporary profile and clean up each disposable fixture after shutdown.

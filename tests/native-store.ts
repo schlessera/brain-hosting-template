@@ -67,13 +67,14 @@ for (const path of ["/state", "/state/home"]) {
 assert.deepEqual(readdirSync("/state"), ["home"], "Use a fresh disposable state mount");
 assert.deepEqual(readdirSync("/state/home"), []);
 
-if (process.argv[4] === "--expect-refusal") {
+const expectRefusal = process.argv[4] === "--expect-refusal";
+const masked = expectRefusal && process.argv[5] === "masked";
+if (expectRefusal && !masked) {
   // Managed maintenance runs the CLI version check before the app opens its database.
   const mode = process.argv[5];
   const refusals: Record<string, RegExp> = {
     default: /nsenter: reassociate to namespaces failed: Operation not permitted/,
     pivot: /bwrap: pivot_root: Operation not permitted/,
-    masked: /bwrap: Can't mount proc on .*proc: Operation not permitted/,
   };
   assert.ok(Object.hasOwn(refusals, mode), "Choose default, pivot or masked");
   await assert.rejects(async () => {
@@ -132,10 +133,11 @@ async function checkBootRefusals() {
     unlinkSync(loop);
   }
 }
-await checkBootRefusals();
-
-requireWorkerHost(brainPath, { profile: "strict" });
-requireWorkerHost(brainPath, { profile: "governed" });
+if (!masked) {
+  await checkBootRefusals();
+  requireWorkerHost(brainPath, { profile: "strict" });
+  requireWorkerHost(brainPath, { profile: "governed" });
+}
 
 const policy = brainPath + "/context/policies";
 const note = brainPath + "/voyage.md";
@@ -269,6 +271,12 @@ const fixture = Bun.serve({
   },
 });
 try {
+  await checkServer();
+} finally {
+  await fixture.stop(true);
+}
+
+async function checkServer() {
   const dir = "/state/home/pi";
   mkdirSync(dir, { mode: 0o700 });
   writeFileSync(dir + "/models.json", JSON.stringify({
@@ -309,6 +317,7 @@ try {
       assert.equal(grant.status, 201, await grant.text());
     }
     await checkRefusedTurn(app, origin, headers);
+    if (masked) return; // A real container restriction persists for the life of this app.
     await governedTurn(origin, headers);
     if (pool) {
       assert.ok(toolResult, "No reference source result");
@@ -352,8 +361,6 @@ try {
     await server.stop(true);
     await app.close();
   }
-} finally {
-  await fixture.stop(true);
 }
 
 async function checkRefusedTurn(
@@ -366,15 +373,31 @@ async function checkRefusedTurn(
   const history = spyOn(backend, "getHistory");
   const sources = spyOn(host.catalog, "recordMessageSource");
   try {
-    // Limit the simulated lookup failure to the request. Leave the package probe and gate intact.
-    const expected = /bubblewrap is missing/;
-    const which = Bun.which;
-    const lookup = spyOn(Bun, "which").mockImplementation((name, options) =>
-      name === "bwrap" ? null : which(name, options));
-    try {
+    const expected = masked ? /fresh \/proc.*systempaths=unconfined/ : /bubblewrap is missing/;
+    if (masked) {
+      // Maintenance can boot even though the ordinary worker cannot mount procfs.
+      const response = await fetch(origin + "/api/status", { headers });
+      assert.equal(response.status, 200);
+      const { runtime } = await response.json() as SystemStatus;
+      const boot = runtime?.workerHost?.ordinary;
+      assert.ok(boot && !boot.available, "Expected masked procfs refusal at boot");
+      assert.equal(boot.trigger, "boot");
+      assert.match(boot.requirement, expected);
+      const governed = runtime?.workerHost?.governed;
+      assert.ok(governed && !governed.available);
+      assert.equal(governed.reason, "worker_host_unavailable");
+      console.log("Managed worker refused at boot", boot.requirement);
       await governedTurn(origin, headers, expected);
-    } finally {
-      lookup.mockRestore();
+    } else {
+      // Only the positive container simulates losing the executable after boot.
+      const which = Bun.which;
+      const lookup = spyOn(Bun, "which").mockImplementation((name, options) =>
+        name === "bwrap" ? null : which(name, options));
+      try {
+        await governedTurn(origin, headers, expected);
+      } finally {
+        lookup.mockRestore();
+      }
     }
     await host.historySettled();
     assert.equal(starts.mock.calls.length, 0, "A backend writer started");

@@ -72,30 +72,56 @@ A missing refusal leaves that host unqualified.
 | `pivot_root: Operation not permitted` | Confirm that Compose loaded the reviewed profile with `pivot_root` allowed. |
 | `the kernel refused the worker a fresh /proc` | Check the parent procfs masks and the app's `systempaths=unconfined` setting. Review its cost above first. |
 
-### Measured limits
+For the strict payload and chat gate, also run the [native fixture](native-store.md#disposable-native-test)
+and [managed controls](native-store.md#managed-startup-controls). The
+direct strict probe checks package sentinels. The separate strict worker
+uses a native checkpoint to test hard links and scratch aliases.
 
-Docker Desktop 29.10.1 on x86-64 WSL2 kernel
-`6.18.58.1-microsoft-standard-WSL2` reported seccomp and cgroup
-namespaces, without AppArmor. The fixture volume reported filesystem
-magic `0xef53`. The image used Bun 1.4.2, bubblewrap 0.12.0, util-linux
-2.41.5, coreutils 9.7, host runtime and both adapters 0.45.1, Claude
+## Measured limits
+
+Both hosts used Bun 1.4.2, bubblewrap 0.12.0, util-linux 2.41.5,
+coreutils 9.7, host runtime, adapters and content CLI 0.45.1, Claude
 Agent SDK 0.3.293, Claude Code 2.1.293 and pi coding agent 1.8.0.
+The app ran as 10001:10001 with all capabilities dropped. Both Docker
+engines reported seccomp and cgroup namespaces. AppArmor remains
+unmeasured. These tests cover the worker boundary only. They do not
+establish adapter containment, separate worker identities or a usable host.
 
-Both probes and the governed worker passed. Docker's default profile and
-the missing `pivot_root` rule produced the expected refusals. The masked
-procfs control **failed** because the probe still succeeded. This WSL2
-configuration remains unqualified. AppArmor was unmeasured.
+### Linux
 
-The strict probe exercises package sentinels. A separate strict worker
-with hard links and scratch aliases requires a native manager checkpoint
-on a [disposable managed store](native-store.md#disposable-native-test).
-On this same host, with Docker local volumes for Btrfs content and ext4
-state, the [managed startup controls](native-store.md#managed-startup-controls)
-refused the default profile at namespace entry and the missing `pivot_root`
-rule at root setup. Both stopped during CLI version detection before the app
-database opened. With masked procfs the app booted, failing that control.
+The x86-64 guest ran Alpine 3.22 with kernel `6.12.121-0-virt`,
+Docker 29.10.1, Compose 5.3.1 and btrfs-progs 6.14. The guest had no
+network adapter. The direct fixture and app state used ext4. Each managed
+run used a fresh 4 GiB Btrfs device with discard off, a 16 MiB recovery
+reserve and bind mounts for the store, socket and state. The app joined
+the manager's PID namespace. The positive profile used the generated
+seccomp file and `systempaths=unconfined`.
 
-The separate chat test simulated a missing bubblewrap lookup after boot.
-It refused the request before starting a writer, then admitted the next
-request after lookup was restored. Neither this test nor the direct probe
-establishes adapter containment, separate worker identities or a usable host.
+The direct probes and governed worker passed. On managed storage, strict
+writes to the note, policy and both aliases failed. The governed worker
+could change the note but could neither edit the policy nor add a file
+beside it. The parent verified policy bytes and directory membership.
+Both workers passed the stream, descriptor and scratch checks.
+
+The direct controls refused namespace creation, `pivot_root` and fresh
+procfs respectively. Managed startup stopped at namespace entry with the
+default profile and at root setup without `pivot_root`. With masked procfs
+the server started but reported the worker unavailable. An authenticated
+chat request repeated the fresh procfs refusal before a writer started,
+without opening a transcript, creating a session, recording chat activity
+or contacting the loopback model. In the positive container, restoring
+bubblewrap lookup after a simulated failure let the next request finish
+on the same server.
+
+Worker CPU, PID and memory cgroup limits were unenforced on this guest.
+Repeat the tests on the intended host before enabling writers.
+
+### WSL2
+
+Docker Desktop 29.10.1 on x86-64 kernel
+`6.18.58.1-microsoft-standard-WSL2` used Docker local volumes for Btrfs
+content and ext4 state. The positive checks passed. The default profile
+and missing `pivot_root` controls produced the expected refusals. With
+masked procfs the direct probe still passed and the managed app reported
+the worker available. Both negative checks failed. This configuration
+remains unqualified.

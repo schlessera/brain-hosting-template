@@ -31,8 +31,8 @@ into the brain. Match the content CLI to the host minimum in
 ## Prerequisites for Compose
 
 The qualified manager must run separately as root, before the app. Follow
-[storage requirements](hosting-requirements.md) with the matching released
-`brain-native-store` binary. Set `NATIVE_MANAGER_CONTAINER` to its container
+[the launcher check and service instructions](hosting-requirements.md#configure-and-start-the-released-services)
+for the matching `brain-native-store` binary. Set `NATIVE_MANAGER_CONTAINER` to its container
 name so the app joins its PID namespace. Stop the app before the manager and
 recreate the app when replacing the manager.
 

@@ -74,6 +74,11 @@ For the focused **0.43.1 Pi startup patch**, follow the
 [package-adoption notes](docs/hosting-requirements.md#0431-pi-patch-adoption).
 The existing native-store requirements still apply.
 
+The [first extraction](docs/decisions/generated-host.md#hardening-and-clean-room-evidence)
+uses one non-root UID for the app and workers. Only package masks protect
+server state from workers. Ownership isolation requires the later
+[separate-UID qualification](https://github.com/schlessera/brain-hosting-template/issues/18).
+
 For a standing root-worker warning or a planned user change, read
 [worker identities and migration requirements](docs/worker-identities.md).
 The [host-uid-migration skill](.agents/skills/host-uid-migration/SKILL.md)

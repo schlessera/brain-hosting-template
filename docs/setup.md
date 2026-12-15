@@ -2,8 +2,8 @@
 
 **This is an extraction foundation.** Keep it offline until the worker,
 storage, renderer, share, login and [clean-room checks](decisions/generated-host.md#dependency-order)
-have passed on the target host. The Compose file deliberately requires existing
-infrastructure. It does not provision storage or supply a qualified security profile.
+have passed on the target host. Compose requires an administrator-prepared
+[fixed store](native-store.md) and a host-qualified security profile.
 
 Use Linux x86-64 and Bun 1.4.2 or later. Run `bun install --frozen-lockfile
 --ignore-scripts`, `bun run typecheck` and `bun run build` in a fresh host
@@ -30,7 +30,8 @@ into the brain. Match the content CLI to the host minimum in
 
 ## Prerequisites for Compose
 
-The qualified manager must run separately as root, before the app. Follow
+[Prepare and start the separate manager](native-store.md#start-and-stop-in-order)
+as root before the app. Follow
 [the launcher check and service instructions](hosting-requirements.md#configure-and-start-the-released-services)
 for the matching `brain-native-store` binary. Set `NATIVE_MANAGER_CONTAINER` to its container
 name so the app joins its PID namespace. Stop the app before the manager and

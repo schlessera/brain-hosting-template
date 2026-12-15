@@ -1,0 +1,9 @@
+# Add to compose.manager.yaml only for a fixed loop-backed device.
+services:
+  manager:
+    volumes:
+      - type: bind
+        source: ${STORE_BACKING_FILE:?Provide the kernel-reported backing file}
+        target: ${STORE_BACKING_FILE:?Provide the kernel-reported backing file}
+        read_only: true
+        bind: { create_host_path: false }

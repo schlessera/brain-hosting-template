@@ -88,5 +88,5 @@ configuration remains unqualified. AppArmor was unmeasured.
 
 The strict probe exercises package sentinels. A separate strict worker
 with hard links and scratch aliases requires a native manager checkpoint
-on a disposable managed store. This check alone cannot establish that
+on a [disposable managed store](native-store.md#disposable-native-test). This check alone cannot establish that
 boundary, adapter containment, separate worker identities or a usable host.

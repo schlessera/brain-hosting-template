@@ -4,9 +4,9 @@ The [host build](setup.md) pins brain-kit 0.45.1. The
 [service instructions](#configure-and-start-the-released-services) use
 that release. The earlier 0.43.x notes below explain upgrade requirements
 for existing hosts. The [generated-host specification](decisions/generated-host.md)
-defines file ownership. [Native-store wiring](https://github.com/schlessera/brain-hosting-template/issues/20)
-and [container qualification](https://github.com/schlessera/brain-hosting-template/issues/13)
-remain open. The template is not yet ready for deployment.
+defines file ownership. Follow the [native-store setup and tests](native-store.md).
+[Container qualification](https://github.com/schlessera/brain-hosting-template/issues/13)
+remains open. The template is not yet ready for deployment.
 
 0.43.0 requires native storage at hosted app startup, including hosts using
 restricted workers. Unsupported storage refuses with setup guidance. There is

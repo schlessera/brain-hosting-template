@@ -33,6 +33,14 @@ jobs:
       - name: Whitespace
         working-directory: host
         run: git diff --check HEAD^ HEAD
+      - name: Trace the standalone boot report
+        working-directory: host
+        run: |
+          if ! command -v strace >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends strace
+          fi
+          sh tests/boot-report.sh
       - name: Frozen package build
         working-directory: host
         run: |

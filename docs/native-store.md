@@ -180,7 +180,15 @@ requests the main branch through the Pi reference tool. Require
 the expected commit. The pool retains test data. Discard only the verified
 disposable resources after shutdown.
 
-The [test](../tests/native-store.ts) runs the app and a fictional model
+Before normal startup, the [test](../tests/native-store.ts) launches the
+server entry with a database or private path inside the brain and with a
+symlink loop that prevents verification. Require all three
+`Boot refusal passed` lines. Each checks the [private report](troubleshooting.md#private-state-refused-at-startup)
+and logged diagnostic. On Linux with Bun and strace, also run
+`sh tests/boot-report.sh` from the checkout to check that the standalone
+reporter never accesses the fixture state or opens a listener.
+
+The test runs the app and a fictional model
 endpoint on loopback inside the network-isolated container. It logs in
 with an ephemeral owner password and sends a
 governed Pi turn, waits for success and a complete journal, then checks

@@ -4,7 +4,7 @@ import { versionRequirements } from "../config/host-requirements.ts";
 import type { ServerMessage, SystemStatus } from "@schlessera/brain-ui-sdk/protocol";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, lstatSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, lstatSync, readFileSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 import {
   createNativeBrainManagerClient, launchAgentWorker, nativeWorkerStartupInput,
@@ -65,6 +65,43 @@ for (const path of ["/state", "/state/home"]) {
 }
 assert.deepEqual(readdirSync("/state"), ["home"], "Use a fresh disposable state mount");
 assert.deepEqual(readdirSync("/state/home"), []);
+
+async function checkBootRefusals() {
+  const loop = "/tmp/ithaca-" + randomUUID();
+  symlinkSync(loop, loop);
+  try {
+    for (const [reason, setting, env] of [
+      ["database_in_brain", "DB_PATH", { DB_PATH: brainPath + "/ithaca.db" }],
+      ["private_state_in_brain", "BRAIN_UI_INBOX_POKE_TOKEN_FILE", { BRAIN_UI_INBOX_POKE_TOKEN_FILE: brainPath + "/poke" }],
+      ["private_state_unverified", "too many symbolic links", { BRAIN_UI_INBOX_POKE_TOKEN_FILE: loop }],
+    ] as const) {
+      const result = Bun.spawnSync([process.execPath, "--no-env-file", "bin/server.ts"], {
+        cwd: "/opt/host", env: { ...process.env, ...env }, timeout: 120_000,
+      });
+      const log = result.stderr.toString();
+      assert.equal(result.exitCode, 1, log);
+      const line = log.split("\n").find(line => line.startsWith('{"bootRefusal":'));
+      assert.ok(line, "Missing owner diagnostic for " + reason + "\n" + log);
+      const report = JSON.parse(line);
+      assert.equal(report.bootRefusal, reason);
+      assert.ok(report.detail.includes(setting), report.detail);
+      assert.match(report.page, /^\/tmp\/brain-boot-[a-zA-Z0-9]+\/index\.html$/);
+      const file = lstatSync(report.page);
+      assert.equal(file.mode & 0o777, 0o600);
+      assert.equal(file.uid, 10001);
+      const html = readFileSync(report.page, "utf8");
+      assert.ok(html.includes(reason));
+      assert.ok(html.includes(Bun.escapeHTML(report.detail)));
+      assert.ok(!existsSync(brainPath + "/ithaca.db"));
+      assert.deepEqual(readdirSync("/state"), ["home"]);
+      console.log("Boot refusal passed", reason);
+    }
+  } finally {
+    unlinkSync(loop);
+  }
+}
+await checkBootRefusals();
+
 requireWorkerHost(brainPath, { profile: "strict" });
 requireWorkerHost(brainPath, { profile: "governed" });
 

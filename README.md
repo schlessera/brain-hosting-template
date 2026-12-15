@@ -64,6 +64,15 @@ on the device while offline. Reconnect, sign in and review the share before
 sending it. Ordinary JSON remains a file. The track format and content
 checks arrived in brain-kit 0.40.0.
 
+### On-screen keyboard
+
+The [viewport declaration](index.html) asks supporting Android browsers
+to resize the layout when the keyboard opens. This browser feature needs
+no additional brain-kit API. This host requires brain-kit
+0.45.1. Before deploying, verify on a phone that sheets stay above the
+keyboard and the shared row hides after three composer lines and returns
+at three. Browsers that ignore the key keep their default keyboard layout.
+
 ## Voice notes offline
 
 Load the app online once and let the worker finish installing. A tab that

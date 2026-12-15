@@ -1,10 +1,10 @@
 // Run only against a seeded disposable managed brain. See docs/native-store.md.
 import { createApp, resolveServerConfig } from "@schlessera/brain-ui-server";
 import { versionRequirements } from "../config/host-requirements.ts";
-import type { SystemStatus } from "@schlessera/brain-ui-sdk/protocol";
+import type { ServerMessage, SystemStatus } from "@schlessera/brain-ui-sdk/protocol";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, lstatSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 import {
   createNativeBrainManagerClient, launchAgentWorker, nativeWorkerStartupInput,
@@ -15,6 +15,7 @@ import {
 const brainPath = "/store/brain";
 const socketPath = "/run/brain-native/store.sock";
 assert.equal(process.getuid!(), 10001);
+process.umask(0o077); // Match bin/entrypoint.sh when running Bun directly.
 assert.equal(process.env.BRAIN_PATH, brainPath);
 assert.equal(process.env.BRAIN_UI_NATIVE_BRAIN_SOCKET, socketPath);
 assert.ok(!existsSync("/dev/brain-store"));
@@ -36,6 +37,16 @@ assert.equal(process.argv[3], ready.brainUuid, "Confirm the disposable subvolume
 assert.deepEqual(readdirSync(brainPath).sort(), [
   "brain.config.json", "bun.lock", "node_modules", "package.json",
 ], "Use a fresh fixture with just the independently installed content CLI");
+assert.equal(process.env.DB_PATH, "/state/brain-ui.db");
+for (const path of ["/state", "/state/home"]) {
+  const stat = lstatSync(path);
+  assert.ok(stat.isDirectory());
+  assert.equal(stat.uid, 10001);
+  assert.equal(stat.gid, 10001);
+  assert.equal(stat.mode & 0o777, 0o700);
+}
+assert.deepEqual(readdirSync("/state"), ["home"], "Use a fresh disposable state mount");
+assert.deepEqual(readdirSync("/state/home"), []);
 requireWorkerHost(brainPath, { profile: "strict" });
 requireWorkerHost(brainPath, { profile: "governed" });
 
@@ -102,26 +113,129 @@ print("Athena", file=sys.stderr)
   console.log(profile, "passed");
 }
 
-// Exercise the real boot and state layout. No listener or provider is needed.
-const app = await createApp({
-  versionRequirements,
-  config: resolveServerConfig({
-    ...process.env, HOST: "127.0.0.1", AUTH_MODE: "none",
-    BRAIN_UI_MODEL_DISCOVERY: "0", BRAIN_UI_PRICING_DISCOVERY: "0",
-  }),
+// One real Pi turn through the installed relay. Only the model response is fictional.
+const prompt = "Odysseus asks for the voyage record on 2026-07-12.";
+const model = "claude-sonnet-4-6";
+let received = false;
+const fixture = Bun.serve({
+  hostname: "127.0.0.1", port: 0,
+  async fetch(request) {
+    if (new URL(request.url).pathname !== "/v1/messages" || !(await request.text()).includes(prompt))
+      return new Response("Unexpected fixture request", { status: 400 });
+    received = true;
+    const events = [
+      { type: "message_start", message: {
+        id: "ithaca", model, role: "assistant", type: "message", content: [],
+        stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 },
+      } },
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Ithaca." } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } },
+      { type: "message_stop" },
+    ];
+    return new Response(events.map(event =>
+      `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
+    ).join(""), { headers: { "content-type": "text/event-stream" } });
+  },
 });
 try {
-  const status = await app.fetch(new Request("http://127.0.0.1/api/status"));
-  assert.equal(status.status, 200);
-  const { runtime } = await status.json() as SystemStatus;
-  const governed = runtime?.workerHost?.governed;
-  assert.ok(governed);
-  if (!governed.available) throw new Error(governed.detail);
-  assert.equal(governed.hostExecution, "worker");
-  assert.equal(governed.profile, "governed");
-  await checkStore();
+  const dir = "/state/home/pi";
+  mkdirSync(dir, { mode: 0o700 });
+  writeFileSync(dir + "/models.json", JSON.stringify({
+    providers: { anthropic: { baseUrl: fixture.url.origin, apiKey: "fictional-ithaca" } },
+  }), { flag: "wx" });
+  process.env.PI_CODING_AGENT_DIR = dir;
+  process.env.BRAIN_UI_PI_CREDENTIAL_ORIGINS = "anthropic=" + fixture.url.origin;
+  const app = await createApp({
+    versionRequirements,
+    config: resolveServerConfig({
+      ...process.env, HOST: "127.0.0.1", AUTH_MODE: "none",
+      BRAIN_UI_MODEL_DISCOVERY: "0", BRAIN_UI_PRICING_DISCOVERY: "0",
+      BRAIN_UI_PI_PROFILES: JSON.stringify([{ id: "ithaca", label: "Ithaca", vendor: "anthropic", model }]),
+    }),
+  });
+  const server = Bun.serve({
+    hostname: "127.0.0.1", port: 0, idleTimeout: 180, fetch: app.fetch, websocket: app.websocket,
+  });
+  try {
+    await governedTurn(server.url.origin);
+    assert.ok(received, "The loopback model never received the turn");
+    const status = await app.fetch(new Request("http://127.0.0.1/api/status"));
+    assert.equal(status.status, 200);
+    const { runtime } = await status.json() as SystemStatus;
+    const governed = runtime?.workerHost?.governed;
+    assert.ok(governed);
+    if (!governed.available) throw new Error(governed.detail);
+    assert.equal(governed.hostExecution, "worker");
+    assert.equal(governed.profile, "governed");
+    const proof = governed.stateBoundary;
+    assert.ok(proof?.checkedAt, "Missing state check after first governed turn");
+    assert.equal(proof.mode, "boundary", proof.reason);
+    for (const suffix of ["", ".journal.db", ".journal"]) {
+      const file = lstatSync("/state/brain-ui.db" + suffix);
+      assert.equal(file.uid, 10001);
+      assert.equal(file.mode & 0o777, suffix === ".journal" ? 0o700 : 0o600);
+    }
+    console.log("First governed turn passed", proof.mode);
+    await checkStore();
+  } finally {
+    await server.stop(true);
+    await app.close();
+  }
 } finally {
-  await app.close();
+  await fixture.stop(true);
+}
+
+async function governedTurn(origin: string) {
+  // With DOM types loaded the global constructor omits Bun's headers overload.
+  const Client = WebSocket as typeof WebSocket & {
+    new(url: string, options: Bun.WebSocketOptions): WebSocket;
+  };
+  const ws = new Client(origin.replace("http:", "ws:") + "/ws", { headers: { origin } });
+  const requestId = randomUUID();
+  const watchdog = AbortSignal.timeout(120_000);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      watchdog.onabort = () => reject(watchdog.reason);
+      let session: string | undefined;
+      let completed = false;
+      let journaled = false;
+      ws.onclose = () => {
+        if (completed && journaled) resolve();
+        else reject(new Error("Socket closed before turn completion"));
+      };
+      ws.onmessage = event => {
+        try {
+          const frame = JSON.parse(String(event.data)) as ServerMessage;
+          if (frame.type === "server_hello") {
+            ws.send(JSON.stringify({ type: "client_hello", protocolRev: 3, capabilities: { followUpQueue: true } }));
+            ws.send(JSON.stringify({ type: "chat_message", text: prompt, providerId: "ithaca", requestId, draftId: requestId }));
+          }
+          if (frame.type === "error") throw new Error(frame.message);
+          if (frame.type === "session_info" && frame.requestId === requestId) {
+            assert.equal(frame.workerProfile?.actualProfile, "governed");
+            session = frame.sessionId;
+          }
+          if (!session || !("sessionId" in frame) || frame.sessionId !== session) return;
+          if (frame.type === "result") {
+            assert.equal(frame.outcome, "success");
+            completed = true;
+          }
+          if (frame.type === "turn_journal" && frame.journal.state === "complete") {
+            assert.equal(frame.journal.profile, "governed");
+            journaled = true;
+          }
+          if (completed && journaled) ws.close(1000);
+        } catch (error) {
+          reject(error);
+        }
+      };
+    });
+  } finally {
+    watchdog.onabort = null;
+    ws.close();
+  }
 }
 
 async function checkStore() {

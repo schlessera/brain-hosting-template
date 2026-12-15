@@ -44,7 +44,8 @@ socket directory at `/run/brain-native` in both containers. Set
 `STORE_DIRECTORY` and `SOCKET_DIRECTORY` to those host bind sources. Use
 `/store/brain`, `/run/brain-native/store.sock` and app UID/GID 10001 in
 the manager configuration. Never give the app the block device or manager
-privileges. Supply a separate `STATE_DIRECTORY` with a `home` subdirectory,
+privileges. Put `STATE_DIRECTORY` on a [separate filesystem or subvolume](hosting-requirements.md#private-app-state)
+from the brain. Supply the directory and its `home` subdirectory,
 both owned by 10001:10001 with mode 0700. Persist the whole directory,
 including the [UI database and journal files](hosting-requirements.md#ui-database-and-journal-files)
 (`DB_PATH.journal.db` with its `-wal` and `-shm` sidecars) and the lease ledger.

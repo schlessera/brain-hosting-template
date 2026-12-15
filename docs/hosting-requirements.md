@@ -104,6 +104,38 @@ and `pivot_root`. Preserve the other proc/sysctl denies and the worker's
 capability drop. Use the actual ordinary **and maintenance/governed** probes;
 an unconfined or unenforced local LSM run is not enforced-profile proof.
 
+## Private app state
+
+Set `STATE_DIRECTORY` to a dedicated app-owned directory on a separate
+persistent local filesystem, such as ext4, or on a Btrfs subvolume distinct
+from the brain. Keep it outside `STORE_DIRECTORY` so mounting the store
+does not give the app another path to private files. Use UID/GID 10001
+and mode 0700 for the directory and its `home` child. The app binds it
+at `/state`. The UI database, journal database, journal object directory
+(`/state/brain-ui.db.journal`), quarantine and lease ledger belong here.
+Keep private overrides on qualifying storage too. Do not mount any of
+this state into the brain or expose it through a worker-visible path or
+nested mount.
+
+Hard links cannot cross this boundary. On Linux, brain-kit checks the
+[filesystem and mount identities](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/decisions/state-boundary-admission.md#the-rule)
+and walks the state directories on initial qualification and when the
+layout changes. With a stable boundary, later governed admissions can skip
+that walk. Two directory names or bind mounts alone prove nothing. Without
+a verified boundary every admission walks the state directories, which
+costs more as the journal grows. Synchronous maintenance still walks.
+A confirmed exposure can refuse a turn or worker launch.
+
+After a successful governed turn, inspect the signed-in `GET /api/status`
+response at `runtime.workerHost.governed.stateBoundary`. Require a populated
+`checkedAt` and `mode: "boundary"` for this layout. A missing check or
+healthy liveness response cannot establish it. For `mode: "walk"`, read
+`reason`. Check for a shared volume, unsupported filesystem such as
+container overlay storage, or a mount alias. Inspect the mounts as the
+app sees them, including any paths configured outside `/state`. After
+correcting the layout, repeat the [disposable test](native-store.md#disposable-native-test)
+and check status again. See [moving existing state](upgrading.md#moving-private-state).
+
 ## Three different capacity domains
 
 | Domain | What it bounds |

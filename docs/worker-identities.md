@@ -18,11 +18,13 @@ These are the fixed identities selected by the
 collisions with host bind-mount owners before adopting them. Changing a
 numeric identity later is another ownership migration.
 
-The second transition depends on
-[brain-kit #1677](https://github.com/schlessera/brain-kit/issues/1677) and
-[host packaging #18](https://github.com/schlessera/brain-hosting-template/issues/18).
-As of 2026-10-15 neither supplies a qualified released implementation. Do not
-set the proposed `BRAIN_UI_WORKER_IDENTITY_HELPER` variable on 0.43.1 and
+The [first extraction](decisions/generated-host.md#hardening-and-clean-room-evidence)
+uses the first transition. [Brain-kit #1677](https://github.com/schlessera/brain-kit/issues/1677)
+supplies the broker protocol for the second transition.
+[Host packaging #18](https://github.com/schlessera/brain-hosting-template/issues/18)
+must still qualify the production helpers and migration. A configured helper
+that fails must stop execution without reverting to the shared UID. Do not
+set `BRAIN_UI_WORKER_IDENTITY_HELPER` on 0.43.1 and
 expect a UID switch. A plain `setpriv` wrapper cannot implement the selected
 cross-UID mount access, cancellation and recovery contract.
 

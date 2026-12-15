@@ -13,7 +13,7 @@ point this design migrates from: tools installed under `/root`, supervisord and
 cron running as root, state in volumes. That is the shape a first brain-kit
 container tends to take, and the migration steps assume it. An image that
 starts elsewhere keeps the target layout and skips the steps that do not apply.
-This template's own container files will carry the target.
+The two-UID target below applies to the second stage.
 
 **Investigated against:** brain-kit `e8b8d9ea4985`, a root-run image of that
 shape, installed `@earendil-works/pi-coding-agent` 0.84.4 and
@@ -27,7 +27,15 @@ and each would have passed against a broken implementation.
 
 ## Decision
 
-> **2026-10-15 — Current implementation boundary.** The version targets and
+> **2026-11-04 — Extraction order (option B).** The
+> [stage-1 evidence requirements](generated-host.md#hardening-and-clean-room-evidence)
+> supersede the earlier requirement to prove two UIDs before extraction.
+> #15 uses the same non-root UID for the app and workers. Server state relies
+> on package masks alone. #18 owns production helpers, ownership migration
+> and separate-UID qualification on that foundation. A configured helper
+> failure must stop execution without falling back to the shared UID.
+>
+> **2026-10-15 — Historical implementation boundary.** The version targets and
 > helper sketch below are historical design, not delivered behavior in
 > 0.43.1. Read [worker identities and migration requirements](../worker-identities.md)
 > before using them. The maintainer's

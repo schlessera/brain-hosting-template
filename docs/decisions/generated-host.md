@@ -109,17 +109,34 @@ historical record's unverified migration commands as a tested procedure.
 
 ## Hardening and clean-room evidence
 
-The epic's hardening-before-extraction prerequisite remains binding. Before
-extracting deployment files, obtain a dated, sanitized receipt for an actually
-running non-root/container agent separation: image/source identity, ordinary
-server/worker identities, immutable executable ownership, authority-state
-inaccessibility, cancellation and child cleanup, and upgrade/restart evidence.
-A historical design or package unit test is insufficient. Public evidence
-uses generic paths/ids and exact component versions; no installation host,
-domain, data, private repository link or credential may enter this repository.
-If the receipt cannot be supplied or verified, extraction remains blocked.
+**2026-11-04 — Staged extraction (option B).** The
+[maintainer ruling on #15](https://github.com/schlessera/brain-hosting-template/issues/15)
+supersedes one part of the 2026-09-28 decision in
+[brain-kit#70](https://github.com/schlessera/brain-kit/issues/70). The original
+order required a running deployment with separate server and worker UIDs
+before extraction. That qualification now follows extraction.
 
-Before the first extracted commit, enable the whole-tree leakage gate,
+**Stage 1.** The app and its workers run under the same non-root outside UID.
+Package masks protect configured server paths, including the database.
+File ownership cannot keep a worker with that UID out of other server files.
+Report this mask-only protection and the shared UID explicitly. If a
+[separate identity helper](https://github.com/schlessera/brain-kit/blob/main/docs/hosting/agent-workers.md#separate-worker-identity)
+is configured, refuse execution if it is missing, invalid or fails. Never retry
+under the server UID.
+
+Before extracting files, verify the published packages contain the required
+APIs and record a dated, sanitized receipt from the running stage-1 image.
+Identify the image digest, source revision, exact component versions, package
+integrities and observed app and worker UIDs. Verify immutable executable
+ownership and paths, which authority state the worker cannot reach through
+the masks, cancellation and child cleanup, restart and upgrade. Record the
+limits of each observation. A design or package test alone cannot establish
+these results. Use generic paths and identifiers. Exclude installation names,
+domains, private links, data and credentials. Missing or unverifiable stage-1
+evidence still blocks extraction.
+
+Before the first extracted commit, enable both the shell guard described
+below and the whole-tree leakage gate in GitHub Actions. Scan the entire tree,
 including docs/assets/fixtures, and test that an injected prohibited sentinel
 is rejected for the intended assertion. Keep pattern sources shared with the
 brain-kit gate through a reviewed copy with source identity; no directory
@@ -151,9 +168,15 @@ change only after the generated host works and is available to strangers.
 ## Dependency order
 
 [#15](https://github.com/schlessera/brain-hosting-template/issues/15) owns
-extraction after verified hardening and published containing APIs. Existing
+the stage-1 foundation after the evidence and guards above.
+[Stage 2 (#18)](https://github.com/schlessera/brain-hosting-template/issues/18)
+uses that foundation to package production helpers, migrate ownership and
+qualify distinct nonzero UIDs in the generated container. Its authorization,
+descriptor, reader, recovery, cancellation and migration tests still apply.
+Stage 1 establishes neither that qualification nor ownership isolation.
+
 #1/#5/#7/#10/#13 deliver runtime, rendering, requirements, sharing and worker
-qualification against that shell; #11 owns cached/offline assets.
+qualification against that shell. #11 owns cached/offline assets.
 [#16](https://github.com/schlessera/brain-hosting-template/issues/16) owns the
 combined generated-repository walkthrough and upgrade/rollback evidence after
 those scoped prerequisites. The reserved live check and usable availability

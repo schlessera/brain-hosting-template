@@ -88,5 +88,14 @@ configuration remains unqualified. AppArmor was unmeasured.
 
 The strict probe exercises package sentinels. A separate strict worker
 with hard links and scratch aliases requires a native manager checkpoint
-on a [disposable managed store](native-store.md#disposable-native-test). This check alone cannot establish that
-boundary, adapter containment, separate worker identities or a usable host.
+on a [disposable managed store](native-store.md#disposable-native-test).
+On this same host, with Docker local volumes for Btrfs content and ext4
+state, the [managed startup controls](native-store.md#managed-startup-controls)
+refused the default profile at namespace entry and the missing `pivot_root`
+rule at root setup. Both stopped during CLI version detection before the app
+database opened. With masked procfs the app booted, failing that control.
+
+The separate chat test simulated a missing bubblewrap lookup after boot.
+It refused the request before starting a writer, then admitted the next
+request after lookup was restored. Neither this test nor the direct probe
+establishes adapter containment, separate worker identities or a usable host.

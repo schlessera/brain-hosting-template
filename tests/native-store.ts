@@ -2,6 +2,7 @@
 import { createApp, resolveServerConfig } from "@schlessera/brain-ui-server";
 import { versionRequirements } from "../config/host-requirements.ts";
 import type { ServerMessage, SystemStatus } from "@schlessera/brain-ui-sdk/protocol";
+import { spyOn } from "bun:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync, linkSync, mkdirSync, lstatSync, readFileSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
@@ -65,6 +66,37 @@ for (const path of ["/state", "/state/home"]) {
 }
 assert.deepEqual(readdirSync("/state"), ["home"], "Use a fresh disposable state mount");
 assert.deepEqual(readdirSync("/state/home"), []);
+
+if (process.argv[4] === "--expect-refusal") {
+  // Managed maintenance runs the CLI version check before the app opens its database.
+  const mode = process.argv[5];
+  const refusals: Record<string, RegExp> = {
+    default: /nsenter: reassociate to namespaces failed: Operation not permitted/,
+    pivot: /bwrap: pivot_root: Operation not permitted/,
+    masked: /bwrap: Can't mount proc on .*proc: Operation not permitted/,
+  };
+  assert.ok(Object.hasOwn(refusals, mode), "Choose default, pivot or masked");
+  await assert.rejects(async () => {
+    const app = await createApp({
+      versionRequirements,
+      config: resolveServerConfig({
+        ...process.env, HOST: "127.0.0.1", AUTH_MODE: "none",
+        BRAIN_UI_MODEL_DISCOVERY: "0", BRAIN_UI_PRICING_DISCOVERY: "0",
+      }),
+    });
+    await app.close();
+  }, error => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /Version is unknown for brain CLI during startup.*version probe exited 1/);
+    assert.match(error.message, refusals[mode]);
+    return true;
+  }, "Expected " + mode + " refusal at startup");
+  // Maintenance and native lease ledgers can already exist at this point.
+  for (const suffix of ["", ".journal.db", ".journal"])
+    assert.ok(!existsSync("/state/brain-ui.db" + suffix), "App state opened during refused boot");
+  console.log("Managed startup refused before app database creation", mode);
+  process.exit(0);
+}
 
 async function checkBootRefusals() {
   const loop = "/tmp/ithaca-" + randomUUID();
@@ -201,9 +233,11 @@ let toolResult: string | undefined;
 const prompt = "Odysseus asks for the voyage record on 2026-07-12.";
 const model = "claude-sonnet-4-6";
 let received = false;
+let requests = 0;
 const fixture = Bun.serve({
   hostname: "127.0.0.1", port: 0,
   async fetch(request) {
+    requests++;
     const raw = await request.text();
     if (new URL(request.url).pathname !== "/v1/messages" || !raw.includes(prompt))
       return new Response("Unexpected fixture request", { status: 400 });
@@ -274,6 +308,7 @@ try {
       });
       assert.equal(grant.status, 201, await grant.text());
     }
+    await checkRefusedTurn(app, origin, headers);
     await governedTurn(origin, headers);
     if (pool) {
       assert.ok(toolResult, "No reference source result");
@@ -289,6 +324,8 @@ try {
     const status = await fetch(origin + "/api/status", { headers });
     assert.equal(status.status, 200);
     const { runtime } = await status.json() as SystemStatus;
+    const ordinary = runtime?.workerHost?.ordinary;
+    assert.ok(ordinary?.available && ordinary.trigger === "turn", "Worker status did not recover");
     const governed = runtime?.workerHost?.governed;
     assert.ok(governed);
     if (!governed.available) throw new Error(governed.detail);
@@ -319,7 +356,51 @@ try {
   await fixture.stop(true);
 }
 
-async function governedTurn(origin: string, headers: Record<string, string>) {
+async function checkRefusedTurn(
+  app: Awaited<ReturnType<typeof createApp>>, origin: string, headers: Record<string, string>,
+) {
+  const host = app.wsHost;
+  const backend = await host.registry.getBackendForProfile("ithaca");
+  assert.ok(backend?.id === "pi" && host.catalog.recordMessageSource);
+  const starts = spyOn(backend, "startTurn");
+  const history = spyOn(backend, "getHistory");
+  const sources = spyOn(host.catalog, "recordMessageSource");
+  try {
+    // Limit the simulated lookup failure to the request. Leave the package probe and gate intact.
+    const expected = /bubblewrap is missing/;
+    const which = Bun.which;
+    const lookup = spyOn(Bun, "which").mockImplementation((name, options) =>
+      name === "bwrap" ? null : which(name, options));
+    try {
+      await governedTurn(origin, headers, expected);
+    } finally {
+      lookup.mockRestore();
+    }
+    await host.historySettled();
+    assert.equal(starts.mock.calls.length, 0, "A backend writer started");
+    assert.equal(history.mock.calls.length, 0, "Transcript opened");
+    assert.equal(sources.mock.calls.length, 0, "Message source recorded");
+    assert.equal(requests, 0, "The model received a request");
+    assert.equal(host.coordinator.running.size, 0);
+    assert.deepEqual(app.db.query("SELECT count(*) AS n FROM sessions").get(), { n: 0 });
+    // Boot maintenance can run concurrently with the chat request.
+    assert.deepEqual(app.db.query("SELECT name FROM activity_spans WHERE origin = 'session' OR kind = 'turn'").all(), []);
+    const response = await fetch(origin + "/api/status", { headers });
+    assert.equal(response.status, 200);
+    const { runtime } = await response.json() as SystemStatus;
+    const check = runtime?.workerHost?.ordinary;
+    assert.ok(check && !check.available);
+    assert.equal(check.trigger, "turn");
+    assert.match(check.requirement, expected);
+    console.log("Turn refused before initialization", check.requirement);
+  } finally {
+    sources.mockRestore();
+    history.mockRestore();
+    starts.mockRestore();
+  }
+}
+
+async function governedTurn(origin: string, headers: Record<string, string>, expected?: RegExp) {
   // With DOM types loaded the global constructor omits Bun's headers overload.
   const Client = WebSocket as typeof WebSocket & {
     new(url: string, options: Bun.WebSocketOptions): WebSocket;
@@ -331,10 +412,11 @@ async function governedTurn(origin: string, headers: Record<string, string>) {
     await new Promise<void>((resolve, reject) => {
       watchdog.onabort = () => reject(watchdog.reason);
       let session: string | undefined;
+      let refused = false;
       let completed = false;
       let journaled = false;
       ws.onclose = () => {
-        if (completed && journaled) resolve();
+        if (expected ? refused : completed && journaled) resolve();
         else reject(new Error("Socket closed before turn completion"));
       };
       ws.onmessage = event => {
@@ -344,7 +426,17 @@ async function governedTurn(origin: string, headers: Record<string, string>) {
             ws.send(JSON.stringify({ type: "client_hello", protocolRev: 3, capabilities: { followUpQueue: true } }));
             ws.send(JSON.stringify({ type: "chat_message", text: prompt, providerId: "ithaca", requestId, draftId: requestId }));
           }
-          if (frame.type === "error") throw new Error(frame.message);
+          if (frame.type === "error") {
+            if (!expected) throw new Error(frame.message);
+            assert.equal(frame.code, "BACKEND_REQUEST_ERROR", frame.message);
+            assert.equal(frame.requestId, requestId, frame.message);
+            assert.equal(frame.failure?.errorClass, "worker_host_unsupported");
+            assert.match(frame.message, expected);
+            refused = true;
+            ws.close(1000);
+            return;
+          }
+          if (expected) assert.ok(frame.type !== "session_info" && frame.type !== "result", "Turn was admitted");
           if (frame.type === "session_info" && frame.requestId === requestId) {
             assert.equal(frame.workerProfile?.actualProfile, "governed");
             session = frame.sessionId;

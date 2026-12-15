@@ -190,8 +190,16 @@ reporter never accesses the fixture state or opens a listener.
 
 The test runs the app and a fictional model
 endpoint on loopback inside the network-isolated container. It logs in
-with an ephemeral owner password and sends a
-governed Pi turn, waits for success and a complete journal, then checks
+with an ephemeral owner password. For one chat request it simulates a
+missing `bwrap` by returning no match for that executable in `Bun.which`.
+The installed probe must report `bubblewrap is missing` on the socket and
+in authenticated status. Require `Turn refused before initialization`.
+The test checks for zero backend starts, transcript reads, message sources,
+model requests, sessions and turn activity. Scheduled maintenance can
+record its own activity.
+
+After restoring the lookup, the test sends a governed Pi turn on the same
+server, waits for success and a complete journal, then checks
 the app's state boundary, file permissions and
 [turn timing revision](hosting-requirements.md#host-build-revision).
 Require exit zero, `Turn timing revision` matching the image,
@@ -207,3 +215,30 @@ at a time. A writable-by-others file, wrong live UUID, mismatched capacity,
 zero reserve and a non-Btrfs mount must each refuse startup with the
 corresponding diagnostic. Restore the original inputs and repeat readiness.
 Remove only the verified disposable resources after shutdown.
+
+### Managed startup controls
+
+Also run the [worker profile checks](worker-probe.md) and repeat the
+disposable Docker command above once per row with a fresh seeded store,
+manager and state directory each time. Leave the optional pool out.
+For the pivot control create a temporary copy of the profile outside the
+checkout, using the same filter as the worker test.
+
+```sh
+no_pivot=$(mktemp)
+jq -e '(.syscalls[] | select(.action == "SCMP_ACT_ALLOW").names) -= ["pivot_root"]' \
+  "$WORKER_SECCOMP_PROFILE" > "$no_pivot"
+```
+
+| Append after `"$BRAIN_UUID"` | Change to Docker options | Required startup diagnostic |
+| --- | --- | --- |
+| `--expect-refusal default` | Omit only the seccomp option | `nsenter: reassociate to namespaces failed: Operation not permitted` |
+| `--expect-refusal pivot` | Replace the seccomp value with `"seccomp=$no_pivot"` | `bwrap: pivot_root: Operation not permitted` |
+| `--expect-refusal masked` | Omit only `--security-opt systempaths=unconfined` | `bwrap: Can't mount proc` with `Operation not permitted` |
+
+Require exit zero and `Managed startup refused before app database creation`
+for each row. The test checks the reason from the CLI version probe before
+starting a listener. The app database and turn journal must be absent.
+Maintenance and native lease ledgers can already exist. A successful boot
+or a different error fails the control. Remove the temporary profile and
+clean up each disposable fixture after shutdown.

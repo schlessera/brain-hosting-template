@@ -138,15 +138,16 @@ origin under its provider. Replace command-sourced Pi keys and headers
 with host-managed values, move unsupported logins off the host and check
 that Pi's credential files stay outside the brain.
 
-1. Back up Markdown and its Git/config/package files, plus persisted UI
-   authority/auth/history state, native lease ledgers and manager state.
-   Record image digests, installed package/SDK/runtime identities, lockfiles,
-   configuration and mount/ownership layout. Keep a recoverable backup outside
-   the device being changed.
-2. Stop the app, cron, autonomous jobs and every external brain writer. Drain
-   owned workers and observations before stopping the manager. Verify process
-   and mount cleanup; do not import or alter live-subvolume identity while an
-   app or reader still owns a checkpoint.
+1. Stop cron, autonomous jobs and external writers. Drain and stop the app,
+   its workers and observations before stopping the manager. Verify that
+   no jobs, database writers or checkpoint readers remain. Verify mount
+   cleanup before importing data or changing the live subvolume.
+2. **Before the first start of the new release**, take a cold backup of
+   Markdown and its Git/config/package files, persisted UI authority/auth
+   and history including the [database files](#ui-database-and-journal-files),
+   native lease ledgers and manager state. Record image digests, installed
+   package/SDK/runtime identities, lockfiles, configuration and mount/ownership
+   layout. Keep the backup outside the device being changed and test recovery.
 3. Provision/import as an explicit administrator operation. The manager does
    not format a disk, create the live brain, resize a store or migrate notes.
    Never point a formatting command at existing data based on this guide.
@@ -214,6 +215,35 @@ device/socket/private native paths are readable or reachable. A read-only
 regular-file mask alone does not establish backing-file secrecy; the
 [known visibility gap](https://github.com/schlessera/brain-kit/issues/1834)
 requires careful directory/alias protection and real denial proof.
+
+### UI database and journal files
+
+[Brain-kit 0.44.0](https://github.com/schlessera/brain-kit/blob/a84d9bfbcb4e608b504aa0a9feb1144ad9a0b77e/packages/ui-server/CHANGELOG.md#L242)
+moved the turn journal into its own SQLite database. On the first start
+across this boundary, the server copies the journal tables and drops the
+originals from the UI database. A write by an older process between those
+steps can be lost. Keep all other writers stopped through migration.
+
+Persist the whole directory containing the **physical** UI database. If
+`DB_PATH` is a symlink, the journal sits beside the resolved file. Include
+both databases and any present SQLite sidecars in the same stopped backup,
+restore and ownership checks. The table uses the image defaults.
+
+| Database | File | Sidecars when present |
+| --- | --- | --- |
+| UI (`DB_PATH`) | `/state/brain-ui.db` | `brain-ui.db-wal`, `brain-ui.db-shm` |
+| Turn journal (`DB_PATH.journal.db`) | `/state/brain-ui.db.journal.db` | `brain-ui.db.journal.db-wal`, `brain-ui.db.journal.db-shm` |
+
+Keep these files private and writable by the app. Preserve the lease ledger,
+retained objects and the rest of the operational state too. A missing
+sidecar after a clean stop can be normal. Never mix files from different
+recovery points.
+
+The [operational export](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/decisions/journal-database.md#what-we-do)
+from `brain-ui-inbox export` folds the journal tables into the exported
+database image. Restore it to a fresh destination with no existing journal.
+The current server moves the tables out again at startup. An export made
+after the upgrade cannot substitute for the pre-upgrade rollback backup.
 
 ## Configure and start the released services
 
@@ -403,9 +433,22 @@ deletion/reclamation must finish before that space is considered reusable.
 Keep independent status/recovery available and increase configured transport
 bounds only for a measured work-bound refusal, never as a storage workaround.
 
-For rollback, stop/drain all writers first and retain the current backup,
-lease/manager state and data. Restore the previous image, copied host files,
-mount topology and configuration as a reviewed unit. Review content
+### Rolling back
+
+Stop and drain all writers. Save the current state separately, including
+lease and manager state, new content and any work since the backup.
+
+**Rolling back from 0.44.0 or later to a release before 0.44.0 requires
+the pre-upgrade UI-state backup.** The old server sees migration receipts
+for journal tables that [moved out of the UI database](#ui-database-and-journal-files).
+It skips creating them and fails when it tries to use them. Restoring the
+old image alone leaves that mismatch. Restore the matching stopped state
+to a clean location before starting the old server. If the backup is
+missing or later writes need reconciliation, leave writers stopped until
+you have a tested recovery plan.
+
+Restore the previous image, copied host files, mount topology and
+configuration as a reviewed unit. Review content
 manifest/lockfile compatibility separately: rolling back an image does not
 change the content CLI pin. Do not format the store, change its live UUID or
 discard authority/history state as part of an image rollback. Reverting to a

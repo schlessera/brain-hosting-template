@@ -45,8 +45,9 @@ socket directory at `/run/brain-native` in both containers. Set
 `/store/brain`, `/run/brain-native/store.sock` and app UID/GID 10001 in
 the manager configuration. Never give the app the block device or manager
 privileges. Supply a separate `STATE_DIRECTORY` with a `home` subdirectory,
-both owned by 10001:10001 with mode 0700. Preserve the database and lease
-ledger there across boots.
+both owned by 10001:10001 with mode 0700. Persist the whole directory,
+including the [UI database and journal files](hosting-requirements.md#ui-database-and-journal-files)
+(`DB_PATH.journal.db` with its `-wal` and `-shm` sidecars) and the lease ledger.
 
 Follow the [worker profile checks](worker-probe.md) before supplying the
 host-qualified seccomp file as `WORKER_SECCOMP_PROFILE`. Namespace

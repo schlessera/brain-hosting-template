@@ -43,7 +43,7 @@ deployment record. Keep deployment addresses, paths and credentials there.
 | Fixed storage | Filesystem and live-subvolume UUIDs, canonical backing device/inode, capacity, recovery reserve, free bytes and mount options. Keep an existing qualified store intact; UID migration does not format, re-import, resize or enable qgroups. |
 | Resource capacity | RAM for concurrent private runtime/temp mounts and configured aggregate admission limits; disk for retained data, image build, independent cold backup and a disposable rehearsal. Do not count the recovery reserve as spare migration space. |
 | Identities | Numeric app/worker users and groups, image passwd entries, supplementary groups and manager `appUid`/`appGid`. The manager retains root authority; ordinary workers retain zero capabilities. |
-| Persistent paths | Every bind/named volume, source and target, owner/mode, credential store, transcript store, UI database and companions, CAS, quarantine, native lease ledger, logs and home/cache path. |
+| Persistent paths | Every bind/named volume, source and target, owner/mode, credential store, transcript store, [UI database and journal](hosting-requirements.md#ui-database-and-journal-files) (`DB_PATH.journal.db`), both sets of `-wal` and `-shm` sidecars, CAS, quarantine, native lease ledger, logs and home/cache path. |
 | Automation | Auto-deploy/webhook settings, scheduled platform jobs, internal cron, other repository writers, shutdown grace and a way to verify that all writers drained. |
 | Recovery | Approved downtime window, maximum time before rollback, independently stored backup, verified restore destination, previous image/configuration and ownership/mode manifest. Specify how post-cutover content and rotating credentials are preserved. |
 | Access | Operator authority to stop/recreate the container, alter only the selected ownership/configuration, manage service startup and inspect actual processes. Keep this authority outside workers. |
@@ -107,9 +107,13 @@ job. Preserve the app-health gate before cron discovery.
 The live brain and Git metadata must support the intended writers with shared
 group ownership, setgid directories, group-writable creation and the reviewed
 Git configuration. Preserve intentional private file modes. The server home,
-database and credentials stay private, normally app-owned directories at
-`0700` and private files at `0600`. A shared group does not imply shared
-access to all of `/data`.
+databases, SQLite sidecars and credentials stay private, normally in app-owned
+directories at `0700` with private files at `0600`. A shared group does not
+imply shared access to all of `/data`.
+
+The database row in the [privilege design](decisions/container-privilege.md)
+predates the 0.44.0 split. Apply the same ownership and worker access checks
+to `DB_PATH.journal.db` and its `-wal` and `-shm` files.
 
 The manager's configuration, backing storage, reserve and private intent/state
 remain root-owned. Its socket needs the configured app group and narrowly

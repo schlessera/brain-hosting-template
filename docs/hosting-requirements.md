@@ -1,14 +1,12 @@
-# Hosting requirements and deployment — brain-kit 0.43.0
+# Hosting requirements and deployment
 
-This guide covers an existing host adopting the published 0.43.0 packages.
-**This repository is still a placeholder.** The [host build](setup.md) now
-supplies entry points and container files. The
-[generated-host specification](decisions/generated-host.md) defines their
-ownership; [extraction](https://github.com/schlessera/brain-hosting-template/issues/15),
-[native-store wiring](https://github.com/schlessera/brain-hosting-template/issues/20)
+The [host build](setup.md) pins brain-kit 0.45.1. The
+[service instructions](#configure-and-start-the-released-services) use
+that release. The earlier 0.43.x notes below explain upgrade requirements
+for existing hosts. The [generated-host specification](decisions/generated-host.md)
+defines file ownership. [Native-store wiring](https://github.com/schlessera/brain-hosting-template/issues/20)
 and [container qualification](https://github.com/schlessera/brain-hosting-template/issues/13)
-remain separate deliverables. A package fixture pass does not qualify an
-unbuilt template or a different host image.
+remain open. The template is not yet ready for deployment.
 
 0.43.0 requires native storage at hosted app startup, including hosts using
 restricted workers. Unsupported storage refuses with setup guidance. There is
@@ -213,27 +211,38 @@ requires careful directory/alias protection and real denial proof.
 
 ## Configure and start the released services
 
-Paths such as `/srv/brain-store`, `/run/brain-native` and `/var/lib/brain-host`
-below are generic examples, not default locations or capacity policy. Choose
-consistent canonical paths for both services. Build the host and content
-installs separately from their own frozen lockfiles; use ordinary published
-package exports. Include the published `@schlessera/brain-ui-sdk@0.43.0` in the
-host install that supplies `brain-native-store`. Preserve the qualified SDK
-and its architecture/libc binary dependencies rather than updating at boot.
+The generated image installs `@schlessera/brain-host-runtime@0.45.1`
+alongside the other [host packages](../package.json). Since 0.45.0 this
+package supplies `brain-native-store`. On 0.43.x and 0.44.x the launcher
+came from `@schlessera/brain-ui-sdk`. Keep the SDK for the app. When
+upgrading, add the matching host runtime to the host manifest, refresh
+the host lockfile and rebuild with a frozen install. Keep the content
+install separate.
 
-The [released launcher](https://github.com/schlessera/brain-kit/blob/5dc2595ca07042f2e2024c95bbc361f31637559f/packages/ui-sdk/src/bin/brain-native-store.ts)
+After [building the image](setup.md#host-build-inputs), check the launcher
+without starting a service or attaching storage.
+
+```sh
+docker run --rm --pull never --network none --cap-drop ALL \
+  --entrypoint /opt/host/node_modules/.bin/brain-native-store brain-host --help
+```
+
+Expect exit status zero and `Usage: brain-native-store`. This checks the
+installed executable. Storage readiness requires the manager checks below.
+
+The [released launcher](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/packages/host-runtime/src/bin/brain-native-store.ts)
 takes one canonical absolute root-owned JSON file, at most 16 KiB. Its file and
 ancestors must not be group/other-writable. Keep the file outside the brain and
 image secrets outside tracked source. Populate these actual
-[configuration fields](https://github.com/schlessera/brain-kit/blob/5dc2595ca07042f2e2024c95bbc361f31637559f/packages/ui-sdk/src/server/native-brain-manager.ts#L39-L56):
+[configuration fields](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/packages/host-runtime/src/server/native-brain-manager.ts#L76-L97):
 
 | JSON field | Value to supply |
 | --- | --- |
-| `storePath` | Canonical top-level store mount, for example `/srv/brain-store`; its live root is always `storePath/brain`. |
+| `storePath` | Canonical top-level store mount, for example `/store`; its live root is always `storePath/brain`. |
 | `devicePath` | The actual sole fixed block device, not the backing-file pathname. |
 | `fsid` | Lowercase hyphenated Btrfs filesystem UUID. |
 | `brainUuid` | Live subvolume UUID as 32 lowercase hexadecimal characters, without hyphens. |
-| `socketPath` | Absolute Unix socket, for example `/run/brain-native/manager.sock`, outside the brain with protected root-owned ancestors. |
+| `socketPath` | Absolute Unix socket, for example `/run/brain-native/store.sock`, outside the brain with protected root-owned ancestors. |
 | `appUid`, `appGid` | Actual fixed application user/group IDs. The socket is root-owned and group-accessible; this does not grant workers manager access. |
 | `capacityBytes` | Operator-chosen positive finite integer equal to the actual device's byte length. |
 | `recoveryReserveBytes` | Operator-chosen positive finite multiple of 4096, smaller than capacity. The manager verifies actual emergency-file allocation; its size alone is not a metadata recovery guarantee. |
@@ -244,21 +253,23 @@ Start the manager from its immutable host install, as a separately supervised
 trusted service, never from the content repository:
 
 ```sh
-/opt/brain-host/node_modules/.bin/brain-native-store /etc/brain-native-store/config.json
+/opt/host/node_modules/.bin/brain-native-store /etc/brain-native-store/config.json
 ```
 
 This command runs as the trusted manager identity, not the app user. Its
 `Native brain storage is ready.` message qualifies the store primitives; it
 does not establish the application's complete worker posture.
 
-Set the app's [released environment descriptors](https://github.com/schlessera/brain-kit/blob/5dc2595ca07042f2e2024c95bbc361f31637559f/packages/ui-server/README.md#environment)
-in ignored host configuration:
+Use the same absolute store and socket paths in both containers. The
+[image](../Dockerfile) sets the first three values. The fourth shows the
+[default lease path](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/packages/ui-server/README.md#environment).
+Keep any overrides in ignored host configuration.
 
 ```sh
-BRAIN_PATH=/srv/brain-store/brain
-DB_PATH=/var/lib/brain-host/brain-ui.db
-BRAIN_UI_NATIVE_BRAIN_SOCKET=/run/brain-native/manager.sock
-BRAIN_UI_NATIVE_BRAIN_LEASE_PATH=/var/lib/brain-host/native-leases.sqlite
+BRAIN_PATH=/store/brain
+DB_PATH=/state/brain-ui.db
+BRAIN_UI_NATIVE_BRAIN_SOCKET=/run/brain-native/store.sock
+BRAIN_UI_NATIVE_BRAIN_LEASE_PATH=/state/brain-ui.db.native-leases.sqlite
 ```
 
 The lease path is persistent and outside the brain, together with its SQLite

@@ -33,3 +33,11 @@ jobs:
       - name: Whitespace
         working-directory: host
         run: git diff --check HEAD^ HEAD
+      - name: Frozen package build
+        working-directory: host
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run typecheck
+          bun run build
+          test -s dist/index.html
+          test -s dist/service-worker.js

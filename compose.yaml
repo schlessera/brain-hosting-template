@@ -1,0 +1,42 @@
+services:
+  app:
+    build: .
+    user: "10001:10001"
+    pid: "container:${NATIVE_MANAGER_CONTAINER:?Start the qualified native manager first}"
+    stop_grace_period: 180s
+    cap_drop: [ALL]
+    security_opt:
+      - "seccomp=${WORKER_SECCOMP_PROFILE:?Select the qualified worker profile}"
+      - "systempaths=unconfined"
+    env_file:
+      - path: ./config/local.env
+        format: raw
+    environment:
+      AUTH_MODE: password
+      HOST: 0.0.0.0
+      PORT: "3000"
+      TRUST_PROXY: "1"
+    volumes:
+      - type: bind
+        source: ${STORE_DIRECTORY:?Provide the existing Btrfs store}
+        target: /store
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${SOCKET_DIRECTORY:?Provide the manager socket directory}
+        target: /run/brain-native
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${STATE_DIRECTORY:?Provide private persistent app state}
+        target: /state
+        bind: { create_host_path: false }
+  proxy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Provide an HTTPS site address}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+volumes:
+  certificates:

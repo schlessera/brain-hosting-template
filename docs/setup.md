@@ -1,0 +1,63 @@
+# Host build inputs
+
+**This is an extraction foundation.** Keep it offline until the worker,
+storage, renderer, share, login and [clean-room checks](decisions/generated-host.md#dependency-order)
+have passed on the target host. The Compose file deliberately requires existing
+infrastructure. It does not provision storage or supply a qualified security profile.
+
+Use Linux x86-64 and Bun 1.4.2 or later. Run `bun install --frozen-lockfile
+--ignore-scripts`, `bun run typecheck` and `bun run build` in a fresh host
+checkout. Build the image with `docker build -t brain-host .`. Keep the brain
+in its own repository with its own frozen install. Never copy a host install
+into the brain. Match the content CLI to the host minimum in
+`config/host-requirements.ts` and check its SDK from its own importer.
+
+## Files you control
+
+- Copy `.env.example` to `.env` for Compose interpolation. Supply a public
+  DNS name you control as `SITE_ADDRESS`. Only Caddy publishes ports.
+  Keep the app network private and dedicated to that proxy.
+- Store runtime settings in `config/local.env` with private file permissions.
+  Use Compose with raw env-file support. Supply literal unquoted values
+  for `BRAIN_UI_PASSWORD_HASH` (Argon2id) and a private random `COOKIE_SECRET`.
+  Do not pass runtime settings as build arguments. Read the
+  [package environment reference](https://github.com/schlessera/brain-kit/blob/main/packages/ui-server/README.md#environment)
+  for provider settings. Claude subscription access uses `CLAUDE_CODE_OAUTH_TOKEN`.
+  Leave `CLAUDE_CODE_PATH` unset. Keep completion credentials separate.
+- Optional `branding/name.txt` supplies the public display name at build time.
+  It is ignored by git and **included in the build**. Never put secrets there.
+  Rebuild after changing it. The kit supplies the icons and default colors.
+
+## Prerequisites for Compose
+
+The qualified manager must run separately as root, before the app. Follow
+[storage requirements](hosting-requirements.md) with the matching released
+`brain-native-store` binary. Set `NATIVE_MANAGER_CONTAINER` to its container
+name so the app joins its PID namespace. Stop the app before the manager and
+recreate the app when replacing the manager.
+
+Mount the same top-level managed Btrfs store at `/store` and the protected
+socket directory at `/run/brain-native` in both containers. Set
+`STORE_DIRECTORY` and `SOCKET_DIRECTORY` to those host bind sources. Use
+`/store/brain`, `/run/brain-native/store.sock` and app UID/GID 10001 in
+the manager configuration. Never give the app the block device or manager
+privileges. Supply a separate `STATE_DIRECTORY` with a `home` subdirectory,
+both owned by 10001:10001 with mode 0700. Preserve the database and lease
+ledger there across boots.
+
+Supply the host-qualified seccomp file as `WORKER_SECCOMP_PROFILE`. Namespace
+and fresh procfs setup require real qualification. The Compose option
+`systempaths=unconfined` removes Docker's default system-path masks. Do not
+use this configuration until worker masks and denied operations have been
+verified under [the container checks](https://github.com/schlessera/brain-hosting-template/issues/13).
+The app and workers share one non-root UID. See the
+[limits and migration requirements](worker-identities.md).
+
+## Browser assets
+
+The 0.45.1 SDK handles share requests and worker routing. The manifest in
+`public/manifest.webmanifest` advertises files including GPX, KML and GeoJSON.
+`src/service-worker.ts` delegates staging for review on the device. The build
+precaches the client for a cached offline launch after an online visit.
+Warm reconnect and local capture depend on retained browser state. A fresh
+browser cannot load this host offline. Browser qualification is still pending.

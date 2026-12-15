@@ -1,0 +1,41 @@
+{
+  "name": "brain-host",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "bun": ">=1.4.2"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "bun scripts/check-host.ts && bun scripts/build.ts",
+    "start": "bun --no-env-file bin/server.ts"
+  },
+  "dependencies": {
+    "@schlessera/brain-backend-claude": "0.45.1",
+    "@schlessera/brain-backend-pi": "0.45.1",
+    "@schlessera/brain-host-runtime": "0.45.1",
+    "@schlessera/brain-render-puppeteer": "0.45.1",
+    "@schlessera/brain-ui-kit": "0.45.1",
+    "@schlessera/brain-ui-react": "0.45.1",
+    "@schlessera/brain-ui-sdk": "0.45.1",
+    "@schlessera/brain-ui-server": "0.45.1",
+    "pdfjs-dist": "6.3.289",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "overrides": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.293"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.11",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "6.0.3",
+    "vite": "^6",
+    "workbox-build": "^7.4.0",
+    "workbox-expiration": "7.4.1",
+    "workbox-precaching": "7.4.1",
+    "workbox-routing": "7.4.1",
+    "workbox-strategies": "7.4.1"
+  }
+}

@@ -1,0 +1,38 @@
+FROM oven/bun:1.4.2@sha256:9114c058aeae42162ee16dd5084b95fe9473970bb6bcb5b232ab1630f0546895 AS base
+WORKDIR /opt/host
+
+FROM base AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bubblewrap util-linux coreutils git ca-certificates iproute2 btrfs-progs python3 \
+    chromium=156.0.8078.149-1~deb13u1 chromium-sandbox fontconfig \
+    fonts-noto-core fonts-noto-color-emoji fonts-dejavu-core fonts-liberation \
+    && fc-cache -f && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10001 brain && useradd -u 10001 -g brain -d /state/home brain \
+    && install -d -o brain -g brain -m 0700 /state /state/home
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
+FROM base AS build
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --ignore-scripts
+COPY tsconfig.json index.html ./
+COPY bin/server.ts bin/
+COPY config/host-requirements.ts config/
+COPY src/ src/
+COPY public/ public/
+COPY scripts/ scripts/
+COPY branding/ branding/
+RUN bun run typecheck && bun run build
+
+FROM runtime
+COPY package.json bun.lock ./
+RUN bun install --production --frozen-lockfile --ignore-scripts \
+    && chmod -R go-w /opt/host && rm -rf /root/.bun/install/cache
+COPY --from=build /opt/host/dist/ dist/
+COPY --from=build /opt/host/config/ config/
+COPY --from=build /opt/host/bin/ bin/
+COPY --chmod=0555 bin/entrypoint.sh bin/
+ENV NODE_ENV=production HOME=/state/home HOST=0.0.0.0 PORT=3000 \
+    BRAIN_PATH=/store/brain DB_PATH=/state/brain-ui.db \
+    BRAIN_UI_NATIVE_BRAIN_SOCKET=/run/brain-native/store.sock
+USER 10001:10001
+ENTRYPOINT ["/opt/host/bin/entrypoint.sh"]

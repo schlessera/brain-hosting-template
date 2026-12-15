@@ -6,7 +6,7 @@ import { lstatSync, readFileSync } from "node:fs";
 // An import list alone cannot catch a handler added to an approved entry.
 const reviewed = new Map<string, string>([
   [".dockerignore", "0f0d1b0580757e3eb2d062e71c334d22fcdd6acf79665d6efab2ee251cfdde51"],
-  [".env.example", "a923f3800cbea8998e4f39dba32758ac0c654665161c98b516eb2d84cc0d6f90"],
+  [".env.example", "f34acab11e30acb2498b7203800250ff12c4509536b9c9969f0ab314160ae915"],
   [".gitignore", "e94148cd59a8d7f6db4e92191a2483e425eec74a3868d876b50e30ebcdf1bfcc"],
   ["Dockerfile", "471c687f37651ff0f16ae801290e6340bd95efe6515fc20cac3dbe9c7b649830"],
   ["bin/entrypoint.sh", "c7133f4a1ba0bd31cdfaceb2f86a2c0fe9f121a69974067404da210c4306654f"],
@@ -15,6 +15,9 @@ const reviewed = new Map<string, string>([
   ["bun.lock", "1cddd97d3740ec73a67ede8c423469cb237717f5ac1aa868089a60c996ff23de"],
   ["compose.loop.yaml", "1dd27617c2e32bd5c86113b97a41b49feb1151b09c2b2e6774cae4ec34953f6a"],
   ["compose.manager.yaml", "a6cfb084f94d7b54046a0701f4a089eb4676ba8d6e965cf2c134ab46fec6c743"],
+  ["compose.pool.loop.yaml", "ebd68e002148310293bde819438f90017210e34c39f11ca009fe7837fc0074a1"],
+  ["compose.pool.manager.yaml", "860699bf468eb37a68b581f34afd1544737010aaac9da63fe83bfbfb256408c6"],
+  ["compose.pool.yaml", "cfe5460ff864397e9f84050b26adce1e780b673c861161276995059eb5e59974"],
   ["compose.yaml", "f0241c9ab6e0e2c0cdaf9d31743494b55ea03ad0d447fcf41417e7645c8c897a"],
   ["config/Caddyfile", "0c178185ab27855502765a11a676c1986023bffdd93882ccdcaa8e1867d216c6"],
   ["config/host-requirements.ts", "1949d827edad5e689744d4217a4b122af06e6efec14d16ae623a2ef213b8adc1"],
@@ -31,7 +34,7 @@ const reviewed = new Map<string, string>([
   ["src/client.tsx", "046905d8477999d84041134cdc13ccd1bbecbc771247df72cbb675f396231567"],
   ["src/service-worker.ts", "7d1ceab0b81dcbeab54dad833d96e439eec32acfcc88a754c11dd43471971f4c"],
   ["src/styles.css", "b347d151fa18c839e13339e87414eaead45f89a0b62dcaf456da300652e191bb"],
-  ["tests/native-store.ts", "c0c5ecd1c0cab17ad317c71dbc366d43e3a11c8564845595952b68e65c521320"],
+  ["tests/native-store.ts", "f44453b88c4007494db436c0f8f5bf71d0a23363797bdfa32598e3583a2e2ce1"],
   ["tests/offline.ts", "9c496eaa92b8fb146b1701e0c35ec488da3bf1700ef736f9ff586e49432ddd7c"],
   ["tests/pwa.ts", "82b72066c8d10797e74c6f3bee12f44414ebd9e2732f747e5881b174b57a735d"],
   ["tests/read-page.sh", "f4b3c1e018fdc53f1acc49920f002f5434a5a43197e1f7d30ab5a02454a29383"],

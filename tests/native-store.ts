@@ -26,14 +26,30 @@ assert.ok(ready.reserveAllocatedBytes >= ready.recoveryReserveBytes);
 assert.ok(ready.privatePaths.includes("/store/.brain-native"));
 assert.ok(ready.privatePaths.includes("/run/brain-native"));
 assert.ok(ready.privatePaths.includes("/dev/brain-store"));
-const privateFiles = ready.privatePaths.filter(path =>
-  path !== "/store/.brain-native" && path !== "/run/brain-native"
-);
-for (const path of privateFiles) assert.ok(!existsSync(path), path);
 assert.ok(!ready.recovery);
 console.log("Manager ready", ready.capacityBytes, ready.recoveryReserveBytes);
 assert.equal(process.argv[2], "--disposable-store");
 assert.equal(process.argv[3], ready.brainUuid, "Confirm the disposable subvolume UUID");
+const pool = process.argv[4] === "--disposable-pool";
+const poolDirs = [".reference-native", "roots", "views", "access"].map(name => "/reference-pool/" + name);
+if (pool) {
+  const status = await manager.poolStatus();
+  assert.equal(process.argv[5], status.fsid, "Confirm the disposable pool filesystem UUID");
+  assert.equal(status.qualified, true);
+  assert.equal(status.refusal, null);
+  assert.equal(status.identities, 0, "Use a fresh disposable pool");
+  for (const path of poolDirs) {
+    assert.ok(ready.privatePaths.includes(path));
+    assert.ok(lstatSync(path).isDirectory());
+  }
+  console.log("Reference pool qualified", status.accounting?.availableBytes);
+} else {
+  await assert.rejects(manager.poolStatus(), /No reference pool volume is configured/);
+}
+const privateFiles = ready.privatePaths.filter(path =>
+  path !== "/store/.brain-native" && path !== "/run/brain-native" && !(pool && poolDirs.includes(path))
+);
+for (const path of privateFiles) assert.ok(!existsSync(path), path);
 assert.deepEqual(readdirSync(brainPath).sort(), [
   "brain.config.json", "bun.lock", "node_modules", "package.json",
 ], "Use a fresh fixture with just the independently installed content CLI");
@@ -58,6 +74,9 @@ writeFileSync(rule, "Athena guides Odysseus.\n", { flag: "wx" });
 writeFileSync(note, "Ithaca\n", { flag: "wx" });
 
 async function runWorker(profile: "strict" | "governed", view?: WorkerStartupView) {
+  // Check real managed views, since a masked directory itself can still exist.
+  const views = pool ? readdirSync("/reference-pool/views").map(id => "/reference-pool/views/" + id) : [];
+  if (pool) assert.ok(views.length > 0);
   const sandbox = prepareWorkerSandbox(brainPath, {
     profile, areas: [], maskPaths: ["/state", ...ready.privatePaths],
   });
@@ -67,12 +86,13 @@ async function runWorker(profile: "strict" | "governed", view?: WorkerStartupVie
     startupView: view ? retainWorkerStartupView(view) : undefined,
     turnTempBytes: 64 * 1024 * 1024,
     command: ["/usr/bin/python3", "-I", "-S", "-c", `
-import errno, os, sys
+import errno, json, os, sys
 from pathlib import Path
-assert sys.stdin.read() == "Ithaca"
+request = json.load(sys.stdin)
+assert request["text"] == "Ithaca"
 assert not any(Path("/proc/self/fd", fd).is_symlink()
                for fd in os.listdir("/proc/self/fd") if int(fd) > 2)
-for path in ("/state/brain-ui.db", "/run/brain-native/store.sock", "/store/.brain-native/checkpoints", *sys.argv[2:]):
+for path in ("/state/brain-ui.db", "/run/brain-native/store.sock", "/store/.brain-native/checkpoints", *request["hidden"]):
     assert not Path(path).exists(), path
 def read_only(path):
     try:
@@ -96,10 +116,11 @@ draft = Path(os.environ["BRAIN_WORKER_SCRATCH"], "draft.md")
 draft.write_text("Penelope")
 print(draft.read_text())
 print("Athena", file=sys.stderr)
-`, profile, ...privateFiles],
+`, profile],
   });
   try {
-    worker.stdin.end("Ithaca");
+    // Absolute command arguments can be inferred as required runtime inputs.
+    worker.stdin.end(JSON.stringify({ text: "Ithaca", hidden: [...privateFiles, ...views] }));
     const [exit, out, err] = await Promise.all([worker.exited, text(worker.stdout), text(worker.stderr)]);
     await worker.released();
     assert.equal(exit, 0, err);
@@ -113,6 +134,30 @@ print("Athena", file=sys.stderr)
   console.log(profile, "passed");
 }
 
+// Only the optional pool run gets a private, empty /ithaca tmpfs.
+const repository = "file:///ithaca/odyssey.git";
+function seedRepository() {
+  assert.deepEqual(readdirSync("/ithaca"), []);
+  function git(...args: string[]) {
+    const date = "2026-07-12T12:00:00Z";
+    const run = Bun.spawnSync(["git", "-c", "user.name=Odysseus", "-c",
+      "user.email=odysseus@ithaca.invalid", ...args], {
+      cwd: "/ithaca", env: { PATH: "/usr/bin:/bin", GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    });
+    assert.equal(run.exitCode, 0, run.stderr.toString());
+    return run.stdout.toString().trim();
+  }
+  git("init", "-b", "main");
+  writeFileSync("/ithaca/voyage.md", "Ithaca", { flag: "wx" });
+  git("add", "voyage.md");
+  git("commit", "-m", "Record the voyage");
+  git("clone", "--bare", ".", "odyssey.git");
+  return git("rev-parse", "HEAD");
+}
+const commit = pool ? seedRepository() : undefined;
+const password = randomUUID();
+let toolResult: string | undefined;
+
 // One real Pi turn through the installed relay. Only the model response is fictional.
 const prompt = "Odysseus asks for the voyage record on 2026-07-12.";
 const model = "claude-sonnet-4-6";
@@ -120,18 +165,29 @@ let received = false;
 const fixture = Bun.serve({
   hostname: "127.0.0.1", port: 0,
   async fetch(request) {
-    if (new URL(request.url).pathname !== "/v1/messages" || !(await request.text()).includes(prompt))
+    const raw = await request.text();
+    if (new URL(request.url).pathname !== "/v1/messages" || !raw.includes(prompt))
       return new Response("Unexpected fixture request", { status: 400 });
+    const acquire = pool && !received;
+    if (pool && received && !toolResult) {
+      const blocks = JSON.parse(raw).messages.at(-1)?.content;
+      const result = Array.isArray(blocks) && blocks.find(block => block.tool_use_id === "toolu_ithaca");
+      toolResult = typeof result?.content === "string" ? result.content : result?.content[0]?.text;
+    }
     received = true;
     const events = [
       { type: "message_start", message: {
         id: "ithaca", model, role: "assistant", type: "message", content: [],
         stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 },
       } },
-      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Ithaca." } },
+      { type: "content_block_start", index: 0, content_block: acquire
+        ? { type: "tool_use", id: "toolu_ithaca", name: "reference_source", input: {} }
+        : { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: acquire
+        ? { type: "input_json_delta", partial_json: JSON.stringify({ repository, revision: "main" }) }
+        : { type: "text_delta", text: "Ithaca." } },
       { type: "content_block_stop", index: 0 },
-      { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } },
+      { type: "message_delta", delta: { stop_reason: acquire ? "tool_use" : "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } },
       { type: "message_stop" },
     ];
     return new Response(events.map(event =>
@@ -150,7 +206,8 @@ try {
   const app = await createApp({
     versionRequirements,
     config: resolveServerConfig({
-      ...process.env, HOST: "127.0.0.1", AUTH_MODE: "none",
+      ...process.env, HOST: "127.0.0.1", AUTH_MODE: pool ? "password" : "none",
+      ...(pool && { BRAIN_UI_PASSWORD_HASH: await Bun.password.hash(password), COOKIE_SECRET: randomUUID() }),
       BRAIN_UI_MODEL_DISCOVERY: "0", BRAIN_UI_PRICING_DISCOVERY: "0",
       BRAIN_UI_PI_PROFILES: JSON.stringify([{ id: "ithaca", label: "Ithaca", vendor: "anthropic", model }]),
     }),
@@ -159,9 +216,38 @@ try {
     hostname: "127.0.0.1", port: 0, idleTimeout: 180, fetch: app.fetch, websocket: app.websocket,
   });
   try {
-    await governedTurn(server.url.origin);
+    const origin = server.url.origin;
+    const headers: Record<string, string> = { origin };
+    if (pool) {
+      const login = await fetch(origin + "/api/auth/login", {
+        method: "POST", headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      assert.equal(login.status, 200);
+      headers.cookie = login.headers.get("set-cookie")!.split(";")[0];
+      const owners = await fetch(origin + "/api/auth/principals", { headers });
+      assert.equal(owners.status, 200);
+      const { principals } = await owners.json() as { principals: { id: string; is_own: boolean }[] };
+      const owner = principals.find(p => p.is_own)!;
+      const grant = await fetch(origin + "/api/auth/principals/" + owner.id + "/reference-grants", {
+        method: "POST", headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ repositoryPrefix: "file:///ithaca" }),
+      });
+      assert.equal(grant.status, 201, await grant.text());
+    }
+    await governedTurn(origin, headers);
+    if (pool) {
+      assert.ok(toolResult, "No reference source result");
+      const result = JSON.parse(toolResult);
+      assert.equal(result.ok, true, toolResult);
+      assert.equal(result.source.repository, repository);
+      assert.equal(result.source.commit, commit);
+      assert.equal(result.source.freshness, "fresh");
+      assert.ok((await manager.poolStatus()).counts.sealed > 0);
+      console.log("Sealed reference source acquired", commit);
+    }
     assert.ok(received, "The loopback model never received the turn");
-    const status = await app.fetch(new Request("http://127.0.0.1/api/status"));
+    const status = await fetch(origin + "/api/status", { headers });
     assert.equal(status.status, 200);
     const { runtime } = await status.json() as SystemStatus;
     const governed = runtime?.workerHost?.governed;
@@ -187,12 +273,12 @@ try {
   await fixture.stop(true);
 }
 
-async function governedTurn(origin: string) {
+async function governedTurn(origin: string, headers: Record<string, string>) {
   // With DOM types loaded the global constructor omits Bun's headers overload.
   const Client = WebSocket as typeof WebSocket & {
     new(url: string, options: Bun.WebSocketOptions): WebSocket;
   };
-  const ws = new Client(origin.replace("http:", "ws:") + "/ws", { headers: { origin } });
+  const ws = new Client(origin.replace("http:", "ws:") + "/ws", { headers });
   const requestId = randomUUID();
   const watchdog = AbortSignal.timeout(120_000);
   try {

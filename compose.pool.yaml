@@ -1,0 +1,8 @@
+# Add to compose.yaml when the manager has a qualified reference pool.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${POOL_DIRECTORY:?Provide the existing reference pool mount}
+        target: /reference-pool
+        bind: { create_host_path: false }

@@ -90,6 +90,10 @@ and gives the root manager potential write access to system settings under
 `/proc/sys` even with a read-only container filesystem. Review host policy
 before use. Keep the app at UID 10001 with all capabilities dropped.
 
+For managed source or worktrees, first prepare
+[a second volume for code](hosting-requirements.md#a-second-volume-for-code).
+Include its overrides on all commands below. Omit them for the default host.
+
 From the checkout, add `-f compose.loop.yaml` **after** the manager file
 on every storage command for a loop device. Keep storage in its own project.
 
@@ -158,6 +162,23 @@ docker run --rm --pull never -i --network none --cap-drop ALL --user 10001:10001
   --workdir /opt/host/bin --entrypoint bun brain-host --no-env-file - \
   --disposable-store "$BRAIN_UUID" < tests/native-store.ts
 ```
+
+To test the optional pool, use a fresh disposable pool and export its
+filesystem UUID as `POOL_FSID`. Add both of these Docker options before
+`--workdir` in the command above.
+
+```sh
+  --mount "type=bind,source=$POOL_DIRECTORY,target=/reference-pool" \
+  --tmpfs /ithaca:uid=10001,gid=10001,mode=0700 \
+```
+
+Add `--disposable-pool "$POOL_FSID"` after `"$BRAIN_UUID"` before the
+input redirect. This run creates a fictional local Git repository on
+tmpfs, logs in with an ephemeral password, grants the owner access and
+requests the main branch through the Pi reference tool. Require
+`Reference pool qualified` and `Sealed reference source acquired` with
+the expected commit. The pool retains test data. Discard only the verified
+disposable resources after shutdown.
 
 The [test](../tests/native-store.ts) runs the app and a fictional model
 endpoint on loopback inside the network-isolated container. It sends a

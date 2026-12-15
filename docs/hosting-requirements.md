@@ -355,6 +355,141 @@ the app staging limits; these are independent of native disk capacity.
 Keep auth enabled and backend ports private behind HTTPS; native storage is
 not a replacement for authentication, worker isolation or resource limits.
 
+## A second volume for code
+
+The default host has no reference pool. Leave `referencePool` out of the
+manager JSON and use the base Compose files. A default governed turn can
+inspect existing checkouts under the brain's `workspaces/` read-only. It
+cannot acquire managed reference source or request managed worktrees.
+Enabling the pool does not move existing checkouts.
+
+Opt in when you need sealed, read-only source or writable managed worktrees
+on demand. The operator chooses the device and storage budget. Compose
+does not format a device or allocate a pool automatically. The brain store
+must keep quotas off and the pool needs simple quotas, which apply to a
+whole filesystem. Use a second single-device Btrfs filesystem with a
+different filesystem UUID. Never put a child subvolume or nested mount in
+the brain. Keep the pool, brain store, socket and app state paths separate.
+
+### Provision the pool
+
+Drain and stop existing writers, app and manager in
+[shutdown order](native-store.md#start-and-stop-in-order). Back up the
+stopped installation first. Put these absolute paths in the private
+[Compose environment](setup.md#files-you-control) and export them for
+shell commands.
+
+- `POOL_DEVICE` is a fixed plain disk or partition, or a separate fixed
+  loop device. Use the exact block-device path reported as the Btrfs
+  mount source, including inside the manager. Avoid device aliases.
+- `POOL_DIRECTORY` is a dedicated empty root-owned mount point outside
+  the brain store. Use canonical paths with root-owned ancestors protected
+  from group and other writes. The mounted root should be root:root 0755.
+- For a loop, set `POOL_BACKING_FILE` to the exact kernel-reported path.
+  Use a private root-owned file, mode 0600, one link, fully allocated to
+  the entire device length, with zero offset and no size limit. Keep it
+  outside both Btrfs filesystems. It may share the underlying disk with
+  the brain image. Exclude both images from trim and recheck allocation
+  and device identity on every start.
+
+Independently verify size, device identity, existing signatures and users.
+**Only on a confirmed empty disposable device**, create Btrfs with
+`mkfs.btrfs -K "$POOL_DEVICE"`. Never force formatting. As administrator,
+mount the top-level tree once and check its source, UUID, options and tree
+ID. Stop on a mismatch. Do not enable `user_subvol_rm_allowed`, quota
+override or synchronous discard.
+
+```sh
+mount -t btrfs -o rw,subvolid=5,nosuid,nodev,nodiscard "$POOL_DEVICE" "$POOL_DIRECTORY"
+findmnt --mountpoint "$POOL_DIRECTORY" -o TARGET,SOURCE,FSTYPE,OPTIONS
+btrfs filesystem show --raw "$POOL_DIRECTORY"
+btrfs inspect-internal rootid "$POOL_DIRECTORY"
+```
+
+Expect one device, tree ID 5 and no other mounts of the pool. On this
+fresh empty filesystem **before creating any content**, enable simple
+quotas once. Set `POOL_FSID` to its lowercase hyphenated UUID.
+
+```sh
+btrfs quota enable --simple "$POOL_DIRECTORY"
+cat "/sys/fs/btrfs/$POOL_FSID/qgroups/mode"
+```
+
+Require `squota`. Use a kernel and btrfs-progs supporting simple quotas.
+Full quotas cannot substitute. Leave managed roots and quota groups to
+the manager. Arrange the same mount before service start after reboot.
+
+### Size and configure the pool
+
+Add this member alongside `brainUuid` in the protected
+[manager JSON](#configure-and-start-the-released-services). Replace both
+placeholders with literal values. The numbers illustrate a small disposable
+test on a 2 GiB device. Choose production values from measured workloads.
+
+```json
+{
+  "referencePool": {
+    "storePath": "/reference-pool",
+    "devicePath": "<POOL_DEVICE>",
+    "fsid": "<POOL_FSID>",
+    "combinedLimitBytes": 268435456,
+    "operationLimitBytes": 33554432,
+    "emergencyBytes": 4194304,
+    "physicalFloorBytes": 67108864
+  }
+}
+```
+
+Use positive integer multiples of 4096 for every byte value.
+
+| Field | How to choose it |
+| --- | --- |
+| `combinedLimitBytes` | Allow for all retained sources, worktrees, reservations, staging, global metadata and profile replication. Defaults to 10 GiB. |
+| `operationLimitBytes` | Budget for the largest individual operation including Git objects, checkout and metadata. At most the combined allowance. Defaults to 2 GiB. |
+| `emergencyBytes` | Required pool-local allocation for recording recovery under space pressure. Keep it outside the combined budget and size it to tested recovery needs. |
+| `physicalFloorBytes` | Required free-space floor for the physical backing when reserving sparse growth. Protect enough for other users and recovery. Supply it even for a dedicated device. |
+
+Provide at least the combined allowance plus the emergency allocation,
+with extra room for filesystem allocation overhead. Account for pending
+reservations and space still held by snapshots. Check actual availability
+after admission. The optional `maxIdentities` bounds retained identities
+(default 4096, range 1–65536).
+
+These overrides assume dedicated or fully allocated storage. A sparse
+pool image needs a separate design with a writable, root-protected
+`headroomLedgerPath` on its backing filesystem shared by all consumers
+and asynchronous discard for reclamation. See the
+[accounting and recovery rules](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/decisions/reference-pool-accounting.md).
+
+### Start and verify
+
+Keep both projects separate. Use the following file sets on every
+command, including shutdown. For loop devices append `-f compose.loop.yaml`
+for the brain and `-f compose.pool.loop.yaml` for the pool to the **manager**
+file list before the command. Only the manager gets devices and backing
+files. Both services need the same read-write mount at `/reference-pool`.
+
+```sh
+docker compose -p brain-storage -f compose.manager.yaml -f compose.pool.manager.yaml config --quiet
+docker compose -p brain-storage -f compose.manager.yaml -f compose.pool.manager.yaml up -d --build
+docker compose -f compose.yaml -f compose.pool.yaml config --quiet
+```
+
+Run the [manager readiness check](native-store.md#start-and-stop-in-order)
+with the additional line `console.log(await manager.poolStatus())` inside
+the Bun script. Require the expected `fsid`, `qualified: true`, `refusal: null`
+and enough `accounting.availableBytes`. A ready brain alone does not prove
+pool admission. With no pool configured this call reports
+`No reference pool volume is configured`. Preserve the pool and its
+metadata on refusal. Inspect the reported cause before admitting work.
+
+After [disposable qualification](native-store.md#disposable-native-test),
+start the app with `docker compose -f compose.yaml -f compose.pool.yaml up -d --build app`.
+A turn can ask `reference_source` for a repository and branch or tag.
+Private sources also require a live owner grant covering that repository
+for the requesting principal. Verify the returned commit and freshness.
+Keep the pool and its manager records together in stopped backups.
+
 ## Inference relay origins
 
 On this 0.45.1 host, governed and strict Claude and Pi turns use the host
@@ -456,7 +591,7 @@ manager first or assuming a generic short timeout suffices. Abrupt termination
 can leave durable unknown outcomes; restarting must reconcile ownership, not
 delete every checkpoint or clear ledgers to make startup appear clean.
 
-An absent socket, wrong filesystem/device/UUID, discard/qgroups, unsupported
+An absent socket, wrong filesystem/device/UUID, discard or qgroups on the brain store, unsupported
 namespace/LSM topology, unallocated backing or exhausted reserve must produce
 an explicit refusal. Preserve diagnostics and durable state. Reclaim only
 verified eligible owned roots through the released recovery path; do not

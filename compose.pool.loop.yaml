@@ -1,0 +1,9 @@
+# Add to the manager project only for a fixed loop-backed reference pool.
+services:
+  manager:
+    volumes:
+      - type: bind
+        source: ${POOL_BACKING_FILE:?Provide the kernel-reported pool backing file}
+        target: ${POOL_BACKING_FILE:?Provide the kernel-reported pool backing file}
+        read_only: true
+        bind: { create_host_path: false }

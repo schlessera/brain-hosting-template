@@ -15,3 +15,19 @@
   fonts in the same distribution. Check its sandbox and the app user's
   writable font cache. The host keeps the sandbox enabled and does not
   honor `BRAIN_UI_CHROME_NO_SANDBOX`.
+
+## Attachment reads
+
+If a worker cannot find `magick`, `pdftotext` or `pdftoppm`, check the
+running image against the reviewed Dockerfile and repeat the
+[worker test](setup.md#check-the-built-image). Update Debian package pins
+and the image policy through a reviewed copied-file upgrade. Rebuild and
+retest the image. Never install tools from a turn.
+
+A width, height or cache error means the image exceeded the
+[processing budget](setup.md#reading-attachments-in-a-worker). Request a
+smaller export or a single JPEG or PNG if the codec cannot read the photo.
+For a malformed, password-protected or oversized PDF, ask for a valid,
+unlocked copy of just the pages needed. An empty text result can mean a
+scan. Inspect one bounded page with `pdftoppm`. Neither tool performs OCR.
+If a command times out or leaves partial output, discard it.

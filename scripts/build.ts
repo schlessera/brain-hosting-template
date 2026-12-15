@@ -36,9 +36,17 @@ await build({
   configFile: false,
   envFile: false,
   publicDir: false,
-  define: { "self.__WB_MANIFEST": JSON.stringify(manifestEntries) },
+  // Vite library builds leave Workbox's environment check for a Node
+  // consumer. The browser worker has no process global.
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("production"),
+    "self.__WB_MANIFEST": JSON.stringify(manifestEntries),
+  },
   build: {
     emptyOutDir: false,
     lib: { entry: "src/service-worker.ts", formats: ["iife"], name: "Worker", fileName: () => "service-worker.js" },
   },
 });
+if ((await Bun.file("dist/service-worker.js").text()).includes("process.env.NODE_ENV")) {
+  throw new Error("Workbox refers to a Node global in the browser worker");
+}

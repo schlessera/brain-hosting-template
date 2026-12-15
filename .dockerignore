@@ -6,6 +6,7 @@
 !bin/server.ts
 !bin/entrypoint.sh
 !config/host-requirements.ts
+!config/renderer-packs.ts
 !src/client.tsx
 !src/styles.css
 !src/service-worker.ts

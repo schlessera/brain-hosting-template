@@ -17,6 +17,7 @@
 !public/manifest.webmanifest
 !public/offline.html
 !scripts/build.ts
+!scripts/build-worker.ts
 !scripts/check-host.ts
 !branding/.keep
 !branding/name.txt

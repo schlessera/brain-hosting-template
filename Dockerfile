@@ -4,6 +4,7 @@ WORKDIR /opt/host
 FROM base AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bubblewrap util-linux coreutils git ca-certificates iproute2 btrfs-progs python3 \
+    imagemagick-7.q16=8:7.1.1.43+dfsg1-1+deb13u15 poppler-utils=25.03.0-5+deb13u4 \
     chromium=156.0.8078.149-1~deb13u1 chromium-sandbox fontconfig \
     fonts-noto-core fonts-noto-color-emoji fonts-dejavu-core fonts-liberation \
     && fc-cache -f && rm -rf /var/lib/apt/lists/* \
@@ -30,6 +31,7 @@ RUN bun install --production --frozen-lockfile --ignore-scripts \
 COPY --from=build /opt/host/dist/ dist/
 COPY --from=build /opt/host/config/ config/
 COPY --from=build /opt/host/bin/ bin/
+COPY config/image-policy.xml /etc/ImageMagick-7/policy.xml
 COPY --chmod=0555 bin/entrypoint.sh bin/
 ENV NODE_ENV=production HOME=/state/home HOST=0.0.0.0 PORT=3000 \
     BRAIN_PATH=/store/brain DB_PATH=/state/brain-ui.db \

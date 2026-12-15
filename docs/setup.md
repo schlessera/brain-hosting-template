@@ -61,3 +61,47 @@ The 0.45.1 SDK handles share requests and worker routing. The manifest in
 precaches the client for a cached offline launch after an online visit.
 Warm reconnect and local capture depend on retained browser state. A fresh
 browser cannot load this host offline. Browser qualification is still pending.
+
+## Reading attachments in a worker
+
+The image installs Debian's ImageMagick 7 (`magick`) and Poppler
+(`pdftotext` and `pdftoppm`). Workers can inspect a staged attachment
+locally. Leave the original alone and write derivatives to a fresh directory
+in the worker's private `/tmp`. Treat the file and its name as untrusted.
+Use fixed local names and discard output after any error.
+
+For a JPEG copied to `ithaca.jpg` there, this enlarges a 24 by 16 pixel
+crop to a 48 by 32 PNG. The offset is measured from the upper left.
+
+```sh
+timeout -k 2s 20s prlimit --as=805306368 --fsize=16777216 -- \
+  magick ithaca.jpg -crop 24x16+36+8 +repage -resize 200% detail.png
+```
+
+The [image policy](../config/image-policy.xml) permits JPEG, PNG and WebP
+and allows HEIC decoding where supported by the installed codec. It caps
+each side at 12,000 pixels, the area at 32 megapixels and the memory cache
+at 384 MiB. Disk and memory-mapped pixel caches and external delegates are
+disabled. A transformation can run out of cache below the dimension limits.
+
+For PDFs, the [tested shell example](../tests/read-page.sh) takes an
+absolute path to a staged regular file and either `text` or `image`. It
+rejects inputs over 32 MiB, reads page one and writes `page.txt` or
+`page.png` (512 pixels on the long side). Use the commands in the example
+inside the worker. The test scripts stay outside the runtime image.
+
+Both examples allow 20 seconds per invocation with a two-second kill grace,
+768 MiB of address space and 16 MiB per output file. These limits come from
+the commands. Direct Poppler calls need their own bounds. Keep the worker's
+resource limits in place.
+
+### Check the built image
+
+On a disposable Linux host with Docker, GNU coreutils and `qpdf` for the
+encrypted test fixture, export `WORKER_SECCOMP_PROFILE` with the same
+profile path used for Compose. From the checkout root run
+`sh tests/worker-intake.sh brain-host` after building the image. This runs
+the installed worker launcher offline as 10001:10001 with all capabilities
+dropped and no host mounts. It checks the private temporary area, a crop,
+format conversion, text and raster output, and refusals. It does not
+exercise a provider turn or qualify the rest of the host.

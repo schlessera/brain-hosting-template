@@ -15,7 +15,9 @@ import {
 const brainPath = "/store/brain";
 const socketPath = "/run/brain-native/store.sock";
 assert.equal(process.getuid!(), 10001);
-process.umask(0o077); // Match bin/entrypoint.sh when running Bun directly.
+assert.equal(process.umask(), 0o077);
+const revision = process.env.BRAIN_UI_BUILD_REVISION;
+assert.ok(revision && /^[A-Za-z0-9._+-]{1,64}$/.test(revision), "Missing or invalid host build revision");
 assert.equal(process.env.BRAIN_PATH, brainPath);
 assert.equal(process.env.BRAIN_UI_NATIVE_BRAIN_SOCKET, socketPath);
 assert.ok(!existsSync("/dev/brain-store"));
@@ -206,8 +208,8 @@ try {
   const app = await createApp({
     versionRequirements,
     config: resolveServerConfig({
-      ...process.env, HOST: "127.0.0.1", AUTH_MODE: pool ? "password" : "none",
-      ...(pool && { BRAIN_UI_PASSWORD_HASH: await Bun.password.hash(password), COOKIE_SECRET: randomUUID() }),
+      ...process.env, HOST: "127.0.0.1", AUTH_MODE: "password",
+      BRAIN_UI_PASSWORD_HASH: await Bun.password.hash(password), COOKIE_SECRET: randomUUID(),
       BRAIN_UI_MODEL_DISCOVERY: "0", BRAIN_UI_PRICING_DISCOVERY: "0",
       BRAIN_UI_PI_PROFILES: JSON.stringify([{ id: "ithaca", label: "Ithaca", vendor: "anthropic", model }]),
     }),
@@ -218,13 +220,13 @@ try {
   try {
     const origin = server.url.origin;
     const headers: Record<string, string> = { origin };
+    const login = await fetch(origin + "/api/auth/login", {
+      method: "POST", headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    assert.equal(login.status, 200);
+    headers.cookie = login.headers.get("set-cookie")!.split(";")[0];
     if (pool) {
-      const login = await fetch(origin + "/api/auth/login", {
-        method: "POST", headers: { ...headers, "content-type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      assert.equal(login.status, 200);
-      headers.cookie = login.headers.get("set-cookie")!.split(";")[0];
       const owners = await fetch(origin + "/api/auth/principals", { headers });
       assert.equal(owners.status, 200);
       const { principals } = await owners.json() as { principals: { id: string; is_own: boolean }[] };
@@ -264,6 +266,13 @@ try {
       assert.equal(file.mode & 0o777, suffix === ".journal" ? 0o700 : 0o600);
     }
     console.log("First governed turn passed", proof.mode);
+    const timing = await fetch(origin + "/api/activity/turn-timings/summary?limit=1", { headers });
+    assert.equal(timing.status, 200);
+    const { groups } = await timing.json() as { groups: { turns: number; buildRevision: string | null }[] };
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].turns, 1);
+    assert.equal(groups[0].buildRevision, revision);
+    console.log("Turn timing revision", revision);
     await checkStore();
   } finally {
     await server.stop(true);

@@ -355,6 +355,34 @@ the app staging limits; these are independent of native disk capacity.
 Keep auth enabled and backend ports private behind HTTPS; native storage is
 not a replacement for authentication, worker isolation or resource limits.
 
+## Host build revision
+
+The app entrypoint exports `BRAIN_UI_BUILD_REVISION` so the server records
+`buildRevision` on turn timings. The default Docker and Compose builds
+use a 64-digit SHA-256 digest of the sorted filenames and content hashes
+in the [filtered build context](../.dockerignore). This includes local
+branding when present. It needs no Git checkout in the image. Two builds
+with identical inputs can share this revision even if the image bytes
+differ. Record the image digest separately for rollback.
+
+CI also builds with the checked-out host commit as a build argument.
+To identify a clean host checkout the same way, run the following from
+its root. Use the default digest if local changes or branding distinguish
+builds of the same commit.
+
+```sh
+docker build --build-arg "BRAIN_UI_BUILD_REVISION=$(git rev-parse HEAD)" -t brain-host .
+docker run --rm --pull never --network none --cap-drop ALL brain-host printenv BRAIN_UI_BUILD_REVISION
+```
+
+Leave this variable out of runtime settings to preserve the image's
+identity. A nonempty runtime value takes precedence. The
+[server](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/integration-contract/wire.md#L926-L929)
+accepts 1–64 ASCII letters, digits or `._+-` and omits invalid revisions.
+After a turn, compare the owner's `GET /api/activity/turn-timings/summary`
+group with the printed value. This metadata is independent of
+`SOURCE_COMMIT` and the public health response.
+
 ## A second volume for code
 
 The default host has no reference pool. Leave `referencePool` out of the

@@ -159,7 +159,7 @@ docker run --rm --pull never -i --network none --cap-drop ALL --user 10001:10001
   --mount "type=bind,source=$STORE_DIRECTORY,target=/store" \
   --mount "type=bind,source=$SOCKET_DIRECTORY,target=/run/brain-native,readonly" \
   --mount "type=bind,source=$STATE_DIRECTORY,target=/state" \
-  --workdir /opt/host/bin --entrypoint bun brain-host --no-env-file - \
+  --workdir /opt/host/bin brain-host bun --no-env-file - \
   --disposable-store "$BRAIN_UUID" < tests/native-store.ts
 ```
 
@@ -174,16 +174,19 @@ filesystem UUID as `POOL_FSID`. Add both of these Docker options before
 
 Add `--disposable-pool "$POOL_FSID"` after `"$BRAIN_UUID"` before the
 input redirect. This run creates a fictional local Git repository on
-tmpfs, logs in with an ephemeral password, grants the owner access and
+tmpfs, grants the owner access and
 requests the main branch through the Pi reference tool. Require
 `Reference pool qualified` and `Sealed reference source acquired` with
 the expected commit. The pool retains test data. Discard only the verified
 disposable resources after shutdown.
 
 The [test](../tests/native-store.ts) runs the app and a fictional model
-endpoint on loopback inside the network-isolated container. It sends a
+endpoint on loopback inside the network-isolated container. It logs in
+with an ephemeral owner password and sends a
 governed Pi turn, waits for success and a complete journal, then checks
-the app's state boundary and file permissions. Require exit zero,
+the app's state boundary, file permissions and
+[turn timing revision](hosting-requirements.md#host-build-revision).
+Require exit zero, `Turn timing revision` matching the image,
 `First governed turn passed boundary`, both worker passes, a native delta
 and capacity refusal followed by successful readmission. The test writes
 to both disposable directories. Never reuse them as live state.

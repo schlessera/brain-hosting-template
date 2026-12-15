@@ -44,3 +44,16 @@ jobs:
       - name: Generated icons, offline capture and sharing
         working-directory: host
         run: bun tests/pwa.ts
+      - name: Verify the generated image build revision
+        working-directory: host
+        run: |
+          docker build -t brain-host:local .
+          local_revision=$(docker run --rm --pull never --network none --cap-drop ALL \
+            brain-host:local printenv BRAIN_UI_BUILD_REVISION)
+          [[ "$local_revision" =~ ^[0-9a-f]{64}$ ]]
+          revision=$(git rev-parse HEAD)
+          docker build --build-arg "BRAIN_UI_BUILD_REVISION=$revision" -t brain-host:ci .
+          actual=$(docker run --rm --pull never --network none --cap-drop ALL \
+            brain-host:ci printenv BRAIN_UI_BUILD_REVISION)
+          [[ "$actual" =~ ^[A-Za-z0-9._+-]{1,64}$ ]]
+          test "$actual" = "$revision"

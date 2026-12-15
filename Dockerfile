@@ -36,5 +36,13 @@ COPY --chmod=0555 bin/entrypoint.sh bin/
 ENV NODE_ENV=production HOME=/state/home HOST=0.0.0.0 PORT=3000 \
     BRAIN_PATH=/store/brain DB_PATH=/state/brain-ui.db \
     BRAIN_UI_NATIVE_BRAIN_SOCKET=/run/brain-native/store.sock
+# Local Docker and Compose builds have no Git metadata. Fingerprint only the
+# allowlisted source context, before a CI revision can invalidate this layer.
+RUN --mount=type=bind,target=/source /bin/bash -euo pipefail -c 'cd /source && \
+    find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | \
+    sha256sum | cut -d " " -f 1 > /opt/host/source-revision'
+ARG BRAIN_UI_BUILD_REVISION
+ENV BRAIN_UI_BUILD_REVISION=${BRAIN_UI_BUILD_REVISION}
 USER 10001:10001
 ENTRYPOINT ["/opt/host/bin/entrypoint.sh"]
+CMD ["bun", "--no-env-file", "bin/server.ts"]

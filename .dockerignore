@@ -1,4 +1,6 @@
 **
+!Dockerfile
+!.dockerignore
 !package.json
 !bun.lock
 !tsconfig.json

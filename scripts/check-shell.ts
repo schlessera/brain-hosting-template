@@ -5,11 +5,11 @@ import { lstatSync, readFileSync } from "node:fs";
 // each runtime/build input, including inline code and lifecycle scripts.
 // An import list alone cannot catch a handler added to an approved entry.
 const reviewed = new Map<string, string>([
-  [".dockerignore", "0f0d1b0580757e3eb2d062e71c334d22fcdd6acf79665d6efab2ee251cfdde51"],
+  [".dockerignore", "958aa7688bb0e03846391e56288be0f436724e2e4ce2f0974eb3dd8544242615"],
   [".env.example", "f34acab11e30acb2498b7203800250ff12c4509536b9c9969f0ab314160ae915"],
   [".gitignore", "e94148cd59a8d7f6db4e92191a2483e425eec74a3868d876b50e30ebcdf1bfcc"],
-  ["Dockerfile", "471c687f37651ff0f16ae801290e6340bd95efe6515fc20cac3dbe9c7b649830"],
-  ["bin/entrypoint.sh", "c7133f4a1ba0bd31cdfaceb2f86a2c0fe9f121a69974067404da210c4306654f"],
+  ["Dockerfile", "a38a33a678cd5c74cb0b894ae186d875de623f5b2b9f71cc61bead74d7dd15da"],
+  ["bin/entrypoint.sh", "7d7188c1d0332bd0ee5e1a9d05c34b1744a26641c44129575c501b401a8095ae"],
   ["bin/server.ts", "57256b55231e8cc3306890ade198cba77dd336599c689b6f2c1955e20597e8d2"],
   ["branding/.keep", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
   ["bun.lock", "1cddd97d3740ec73a67ede8c423469cb237717f5ac1aa868089a60c996ff23de"],
@@ -34,7 +34,7 @@ const reviewed = new Map<string, string>([
   ["src/client.tsx", "046905d8477999d84041134cdc13ccd1bbecbc771247df72cbb675f396231567"],
   ["src/service-worker.ts", "7d1ceab0b81dcbeab54dad833d96e439eec32acfcc88a754c11dd43471971f4c"],
   ["src/styles.css", "b347d151fa18c839e13339e87414eaead45f89a0b62dcaf456da300652e191bb"],
-  ["tests/native-store.ts", "f44453b88c4007494db436c0f8f5bf71d0a23363797bdfa32598e3583a2e2ce1"],
+  ["tests/native-store.ts", "3225634343b67232ccf841e9ed18046476300b30d0c99612ff454fd8e762d94f"],
   ["tests/offline.ts", "9c496eaa92b8fb146b1701e0c35ec488da3bf1700ef736f9ff586e49432ddd7c"],
   ["tests/pwa.ts", "82b72066c8d10797e74c6f3bee12f44414ebd9e2732f747e5881b174b57a735d"],
   ["tests/read-page.sh", "f4b3c1e018fdc53f1acc49920f002f5434a5a43197e1f7d30ab5a02454a29383"],

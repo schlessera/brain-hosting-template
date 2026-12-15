@@ -45,7 +45,8 @@ privileges. Supply a separate `STATE_DIRECTORY` with a `home` subdirectory,
 both owned by 10001:10001 with mode 0700. Preserve the database and lease
 ledger there across boots.
 
-Supply the host-qualified seccomp file as `WORKER_SECCOMP_PROFILE`. Namespace
+Follow the [worker profile checks](worker-probe.md) before supplying the
+host-qualified seccomp file as `WORKER_SECCOMP_PROFILE`. Namespace
 and fresh procfs setup require real qualification. The Compose option
 `systempaths=unconfined` removes Docker's default system-path masks. Do not
 use this configuration until worker masks and denied operations have been

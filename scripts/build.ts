@@ -1,6 +1,6 @@
 import { build } from "vite";
 import { getManifest } from "workbox-build";
-import { WEB_APP_MANIFEST_ICONS, WEB_APP_COLORS } from "@schlessera/brain-ui-kit/brand";
+import { BRAND_ASSET_SPECIFIER, HTML_ICON_LINKS, WEB_APP_MANIFEST_ICONS, WEB_APP_COLORS } from "@schlessera/brain-ui-kit/brand";
 
 const manifest = await Bun.file("public/manifest.webmanifest").json();
 const branding = Bun.file("branding/name.txt");
@@ -15,15 +15,22 @@ await build({
   define: { __APP_NAME__: JSON.stringify(manifest.name) },
   build: { target: "es2022" },
   plugins: [{
-    name: "host-title",
-    transformIndexHtml: html => html.replace("<title>Brain</title>", () => `<title>${manifest.name}</title>`),
+    name: "host-brand",
+    transformIndexHtml: html => ({
+      html: html.replace("<title>Brain</title>", () => `<title>${manifest.name}</title>`),
+      tags: HTML_ICON_LINKS.map(link => ({
+        tag: "link",
+        attrs: { ...link, href: "/" + link.href },
+        injectTo: "head",
+      })),
+    }),
   }],
 });
 await Bun.write("dist/manifest.webmanifest", JSON.stringify({
   ...manifest, ...WEB_APP_COLORS, icons: WEB_APP_MANIFEST_ICONS,
 }));
-for (const file of ["favicon.svg", "apple-touch-icon.png", ...WEB_APP_MANIFEST_ICONS.map(i => i.src)]) {
-  await Bun.write(`dist/${file}`, Bun.file(Bun.resolveSync(`@schlessera/brain-ui-kit/brand/${file}`, import.meta.dir)));
+for (const file of [...HTML_ICON_LINKS.map(link => link.href), ...WEB_APP_MANIFEST_ICONS.map(icon => icon.src)]) {
+  await Bun.write(`dist/${file}`, Bun.file(Bun.resolveSync(BRAND_ASSET_SPECIFIER + file, import.meta.dir)));
 }
 
 const { manifestEntries, warnings } = await getManifest({

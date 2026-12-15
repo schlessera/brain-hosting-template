@@ -48,8 +48,37 @@ The [build guide](docs/setup.md) describes the client and server entries,
 container, Compose, proxy and user-owned settings. Review the
 [upgrade boundary](docs/upgrading.md) and [startup checks](docs/troubleshooting.md).
 The separate native manager, worker profile and full clean-room walkthrough
-still require qualification. A first offline visit is unsupported. After an
-online load the worker precaches the client for local capture and reconnect.
+still require qualification.
+
+## Installed app and sharing
+
+This host pins brain-kit **0.45.1**. The [build](scripts/build.ts) gets
+the SVG and ICO favicons, Apple touch icon, install icons and fixed manifest
+colors from the installed UI kit. Those exports first shipped in 0.41.0.
+Rebuild to pick up updated artwork. Keep your optional display name in
+`branding/name.txt` and preserve it when [upgrading](docs/upgrading.md).
+
+On devices with file sharing to installed web apps, you can share GPX, KML
+and supported GeoJSON tracks with Brain. The worker keeps the original files
+on the device while offline. Reconnect, sign in and review the share before
+sending it. Ordinary JSON remains a file. The track format and content
+checks arrived in brain-kit 0.40.0.
+
+## Voice notes offline
+
+Load the app online once and let the worker finish installing. A tab that
+loses its connection stays open and tries to reconnect. If you open a new
+tab offline with the shell still cached, a supported browser offers local
+recording, playback and discard. Account work stays locked.
+
+These recordings are unassigned and unencrypted. Anyone using the same
+browser profile can play them. After reconnecting, choose Continue, sign
+in and decide which recordings to associate with your account. Clearing
+site data or browser eviction can lose unsent work.
+
+A first visit offline cannot load the app. You may see the browser's own
+offline error. If the worker remains but its cached shell is gone, it can
+show a reminder to load online first. See the [browser checks](docs/setup.md#browser-assets).
 
 ## Module renderer packs
 

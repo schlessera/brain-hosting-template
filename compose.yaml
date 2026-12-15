@@ -27,7 +27,7 @@ services:
         read_only: true
         bind: { create_host_path: false }
       - type: bind
-        source: ${STATE_DIRECTORY:?Provide private persistent app state}
+        source: ${STATE_DIRECTORY:?Provide private persistent state on a filesystem or subvolume separate from the brain}
         target: /state
         bind: { create_host_path: false }
   proxy:

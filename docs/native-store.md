@@ -32,7 +32,7 @@ reads `.env` automatically, the shell does not.
 | `SOCKET_DIRECTORY` | Dedicated directory outside the store, root:10001 mode 0710. Recreate it before startup if on volatile storage. |
 | `MANAGER_CONFIG` | Copy the [JSON example](../config/native-store.example.json) outside the checkout and store. Use root:root mode 0600. |
 | `NATIVE_MANAGER_CONTAINER` | Unique stable container name for the app to join. |
-| `STATE_DIRECTORY` | Separate private persistent [app state](setup.md#prerequisites-for-compose). |
+| `STATE_DIRECTORY` | Private [app state on a separate filesystem or subvolume](hosting-requirements.md#private-app-state). |
 
 For loop storage, use a dedicated root-only parent and fully allocate
 the entire backing file before attaching it. Check the actual allocated
@@ -128,6 +128,8 @@ before changing images or restoring data.
 ## Disposable native test
 
 Use a separate, fresh store and manager with no real content or credentials.
+Export a fresh `STATE_DIRECTORY` on the chosen private filesystem with only
+an empty `home` directory. Both must be owned by 10001:10001 with mode 0700.
 Do not start the app service. In an empty staging directory outside both
 repositories, as an unprivileged user on the target platform with Bun 1.4.2,
 prepare a fictional content install. Only dependency preparation needs the
@@ -152,13 +154,18 @@ docker run --rm --pull never -i --network none --cap-drop ALL --user 10001:10001
   --pid "container:$NATIVE_MANAGER_CONTAINER" \
   --mount "type=bind,source=$STORE_DIRECTORY,target=/store" \
   --mount "type=bind,source=$SOCKET_DIRECTORY,target=/run/brain-native,readonly" \
+  --mount "type=bind,source=$STATE_DIRECTORY,target=/state" \
   --workdir /opt/host/bin --entrypoint bun brain-host --no-env-file - \
   --disposable-store "$BRAIN_UUID" < tests/native-store.ts
 ```
 
-The [test](../tests/native-store.ts) boots the package app in process with
-ephemeral state and no listener. Require exit zero, both worker passes, a
-native delta and capacity refusal followed by successful readmission.
+The [test](../tests/native-store.ts) runs the app and a fictional model
+endpoint on loopback inside the network-isolated container. It sends a
+governed Pi turn, waits for success and a complete journal, then checks
+the app's state boundary and file permissions. Require exit zero,
+`First governed turn passed boundary`, both worker passes, a native delta
+and capacity refusal followed by successful readmission. The test writes
+to both disposable directories. Never reuse them as live state.
 Verify no remaining test checkpoints, stages or turn trees. Stop and
 recreate the manager and check the same identities again.
 

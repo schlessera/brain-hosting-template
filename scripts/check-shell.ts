@@ -5,7 +5,7 @@ import { lstatSync, readFileSync } from "node:fs";
 // each runtime/build input, including inline code and lifecycle scripts.
 // An import list alone cannot catch a handler added to an approved entry.
 const reviewed = new Map<string, string>([
-  [".dockerignore", "5a3a2d7e8651d992a8a641f007aba0922ed66d44a31701a0e2ad6ba93d90d2bc"],
+  [".dockerignore", "778db74b3c1ca9e74301349eb58e7361cba80b6a913ac2c183047f5ff8b627f4"],
   [".env.example", "f34acab11e30acb2498b7203800250ff12c4509536b9c9969f0ab314160ae915"],
   [".gitignore", "e94148cd59a8d7f6db4e92191a2483e425eec74a3868d876b50e30ebcdf1bfcc"],
   ["Dockerfile", "7bf8ea4e3d8c93e1aedb4b82dd713d744261c9be6759bb33c71b793f2d2a18ad"],
@@ -29,7 +29,8 @@ const reviewed = new Map<string, string>([
   ["package.json", "8604b1bdeaf604ac153278ca1ca45f655b4defadb0ecbe0731d84c623c94ec5b"],
   ["public/manifest.webmanifest", "a830776a0e79180a78532327413f83ed858841c88c79f71552b325032fbcd080"],
   ["public/offline.html", "071c74281edb307ae81dc645528057209e64d40751f151d7f627b7d1ee727e36"],
-  ["scripts/build.ts", "1798e7b764158281d85562bca9bedf023b46745bdeed46372a45cdfc84fdc115"],
+  ["scripts/build-worker.ts", "eb5791907636d2725442f61ba21b7572a4fb95e2f8fdf472de8cb0139526bf52"],
+  ["scripts/build.ts", "897dee1cfbd79d806994a62b440872bf7874e7082718736899e7ab0e5a094e65"],
   ["scripts/check-host.ts", "c3f609ea0008b61ee2c528add12d7d72e7146137ebee867e9337618f0b269f60"],
   ["scripts/worker-profile.sh", "a42ef7bf53a53f5027aff32305c4cb695a5489390674e7422242c164095c42ca"],
   ["src/client.tsx", "046905d8477999d84041134cdc13ccd1bbecbc771247df72cbb675f396231567"],
@@ -38,6 +39,7 @@ const reviewed = new Map<string, string>([
   ["tests/boot-report.sh", "81f04919828b983f8a64a1fcd72f4f2f113dcb8858d1d80193640e0cb8d35138"],
   ["tests/native-store.ts", "d5bb6deec5c5d548851e78e284cbfbb85d8a592018320930ce340764d0ffd63b"],
   ["tests/offline.ts", "9c496eaa92b8fb146b1701e0c35ec488da3bf1700ef736f9ff586e49432ddd7c"],
+  ["tests/precache.ts", "f232fcfe62a78312b8eb404248da5919d5fc001bf23653d50c379a10fa48a7f1"],
   ["tests/pwa.ts", "82b72066c8d10797e74c6f3bee12f44414ebd9e2732f747e5881b174b57a735d"],
   ["tests/read-page.sh", "f4b3c1e018fdc53f1acc49920f002f5434a5a43197e1f7d30ab5a02454a29383"],
   ["tests/render.sh", "34f2c8dbeb9e4b4bd39ba6f156623edcd2133aa628c71eb1b072f3c399670a4c"],

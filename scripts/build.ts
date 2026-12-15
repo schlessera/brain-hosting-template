@@ -1,4 +1,5 @@
 import { build } from "vite";
+import { buildWorker } from "./build-worker.ts";
 import { getManifest } from "workbox-build";
 import { BRAND_ASSET_SPECIFIER, HTML_ICON_LINKS, WEB_APP_MANIFEST_ICONS, WEB_APP_COLORS } from "@schlessera/brain-ui-kit/brand";
 
@@ -39,21 +40,4 @@ const { manifestEntries, warnings } = await getManifest({
   maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
 });
 if (warnings.length) throw new Error(warnings.join("\n"));
-await build({
-  configFile: false,
-  envFile: false,
-  publicDir: false,
-  // Vite library builds leave Workbox's environment check for a Node
-  // consumer. The browser worker has no process global.
-  define: {
-    "process.env.NODE_ENV": JSON.stringify("production"),
-    "self.__WB_MANIFEST": JSON.stringify(manifestEntries),
-  },
-  build: {
-    emptyOutDir: false,
-    lib: { entry: "src/service-worker.ts", formats: ["iife"], name: "Worker", fileName: () => "service-worker.js" },
-  },
-});
-if ((await Bun.file("dist/service-worker.js").text()).includes("process.env.NODE_ENV")) {
-  throw new Error("Workbox refers to a Node global in the browser worker");
-}
+await buildWorker(manifestEntries, "dist");

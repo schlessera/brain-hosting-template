@@ -49,7 +49,7 @@ jobs:
           bun run build
           test -s dist/index.html
           test -s dist/service-worker.js
-          bun tests/precache.ts
+          bun tests/build-worker.ts
       - name: Generated icons, offline capture and sharing
         working-directory: host
         run: bun tests/pwa.ts

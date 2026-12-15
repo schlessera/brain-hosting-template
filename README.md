@@ -51,6 +51,27 @@ The separate native manager, worker profile and full clean-room walkthrough
 still require qualification. A first offline visit is unsupported. After an
 online load the worker precaches the client for local capture and reconnect.
 
+## Module renderer packs
+
+The [build list](config/renderer-packs.ts) includes
+`@schlessera/brain-module-diagrams` by default. Enable diagrams in the
+separate brain too. Its `diagram` fences then draw inline and print as
+drawings through **Share → Share as PDF**. The browser uses the package's
+`/ui` entry. The server registers its `/render` entry before starting the app.
+
+To add a pack, install a compatible published version in the host, update
+the lockfile and add a row to `rendererPacks`. Use the module's declared
+name, the installed package version and literal imports of its client and
+static exports. Only reviewed build inputs may select code. The running
+brain identifies active modules and cannot supply an import path.
+
+To remove a pack, remove its row and unused manifest import. Keep an empty
+array to ship no module packs. Review any unused dependency before dropping
+it. After either change, review the changed inputs in
+[the shell guard](scripts/check-shell.ts), update their SHA-256 digests and
+rebuild the image. A module still enabled in the brain but omitted from that
+build shows its source with “Renderer not bundled.” Its PDF prints the code.
+
 ## What it will not contain
 
 - **Application behaviour.** If it is a feature, it belongs in brain-kit.

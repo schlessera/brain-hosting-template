@@ -3,6 +3,10 @@ import { createRenderer } from "@schlessera/brain-render-puppeteer";
 import { SHARE_MAX_TOTAL_BYTES } from "@schlessera/brain-ui-sdk/protocol";
 import { MAX_CLIENT_FRAME_BYTES } from "@schlessera/brain-ui-sdk/schemas";
 import { versionRequirements } from "../config/host-requirements.ts";
+import { registerStaticRenderers } from "@schlessera/brain-ui-sdk/render";
+import { rendererPacks } from "../config/renderer-packs.ts";
+
+for (const pack of rendererPacks) registerStaticRenderers(await pack.print());
 
 const renderer = createRenderer({ noSandbox: false });
 const app = await createApp({

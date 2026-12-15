@@ -47,7 +47,7 @@ the registry.
 The [build guide](docs/setup.md) describes the client and server entries,
 container, Compose, proxy and user-owned settings. Review the
 [upgrade boundary](docs/upgrading.md) and [startup checks](docs/troubleshooting.md).
-The separate native manager, worker profile and full clean-room walkthrough
+The [native manager](docs/native-store.md), worker profile and full clean-room walkthrough
 still require qualification.
 
 ## Installed app and sharing

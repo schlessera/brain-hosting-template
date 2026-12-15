@@ -1,0 +1,35 @@
+# Start as a separate Compose project. Never pass the app env file to this service.
+services:
+  manager:
+    build: .
+    container_name: ${NATIVE_MANAGER_CONTAINER:?Choose a dedicated manager name}
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:nosuid,nodev,mode=1777
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN, CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID, SETFCAP, SYS_CHROOT]
+    security_opt:
+      - no-new-privileges:true
+      # Staged maintenance enters the manager-created mount namespace.
+      - systempaths=unconfined
+    stop_grace_period: 180s
+    entrypoint: ["/usr/local/bin/bun", "--no-env-file", "/opt/host/node_modules/.bin/brain-native-store"]
+    command: ["/etc/brain-native-store/config.json"]
+    devices:
+      - "${STORE_DEVICE:?Provide the fixed Btrfs block device}:/dev/brain-store:rw"
+    volumes:
+      - type: bind
+        source: ${MANAGER_CONFIG:?Provide the root-owned manager JSON file}
+        target: /etc/brain-native-store/config.json
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${STORE_DIRECTORY:?Provide the existing Btrfs store}
+        target: /store
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${SOCKET_DIRECTORY:?Provide the manager socket directory}
+        target: /run/brain-native
+        bind: { create_host_path: false }

@@ -1,0 +1,13 @@
+{
+  "storePath": "/store",
+  "devicePath": "/dev/brain-store",
+  "socketPath": "/run/brain-native/store.sock",
+  "appUid": 10001,
+  "appGid": 10001,
+  "fsid": "",
+  "brainUuid": "",
+  "capacityBytes": null,
+  "recoveryReserveBytes": null,
+  "stageAllowanceBytes": 268435456,
+  "stageBudgetBytes": 805306368
+}

@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["bun", "vite/client"]
   },
-  "include": ["bin", "src", "config", "scripts"]
+  "include": ["bin", "src", "config", "scripts", "tests"]
 }

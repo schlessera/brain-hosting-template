@@ -55,12 +55,27 @@ The app and workers share one non-root UID. See the
 
 ## Browser assets
 
-The 0.45.1 SDK handles share requests and worker routing. The manifest in
-`public/manifest.webmanifest` advertises files including GPX, KML and GeoJSON.
-`src/service-worker.ts` delegates staging for review on the device. The build
-precaches the client for a cached offline launch after an online visit.
-Warm reconnect and local capture depend on retained browser state. A fresh
-browser cannot load this host offline. Browser qualification is still pending.
+The build writes `dist/index.html`, `dist/manifest.webmanifest` and
+`dist/service-worker.js`. The [manifest source](../public/manifest.webmanifest)
+pairs MIME types and extensions for GPX, KML and GeoJSON alongside images,
+PDFs, text, audio and generic JSON. Track intake needs brain-kit 0.40.0 or
+later. The [worker entry](../src/service-worker.ts) uses the SDK share
+handler. It stores original bytes in IndexedDB and redirects to the app
+with a local ID. Review incoming shares before sending them. Sender-supplied
+names and types cannot establish that the contents are valid tracks.
+
+The [client](../src/client.tsx) enables the package's durable local recorder.
+Cached cold capture requires brain-kit 0.41.0 or later, a secure browser
+context with recording and storage support, and a completed online install.
+The host pins 0.45.1 across packages. The build precaches the shell and
+its assets. The SDK keeps API responses out of Cache Storage and uses
+[offline.html](../public/offline.html) as a last resort.
+
+After building, run `bun tests/pwa.ts` with Chrome installed or set
+`PUPPETEER_EXECUTABLE_PATH` to a compatible Chromium executable. The test
+uses a temporary browser profile, simulated microphone and fictional
+account on loopback. It stops the server before exercising offline
+recording and sharing. No real account or microphone is needed.
 
 ## Reading attachments in a worker
 

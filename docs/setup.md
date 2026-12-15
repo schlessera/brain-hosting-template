@@ -50,6 +50,8 @@ both owned by 10001:10001 with mode 0700. Persist the whole directory,
 including the [UI database and journal files](hosting-requirements.md#ui-database-and-journal-files)
 (`DB_PATH.journal.db` with its `-wal` and `-shm` sidecars) and the lease ledger.
 
+For optional managed source and worktrees, provision [a second volume for code](hosting-requirements.md#a-second-volume-for-code) before startup.
+
 Follow the [worker profile checks](worker-probe.md) before supplying the
 host-qualified seccomp file as `WORKER_SECCOMP_PROFILE`. Namespace
 and fresh procfs setup require real qualification. The Compose option

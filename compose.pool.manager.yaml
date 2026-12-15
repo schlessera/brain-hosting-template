@@ -1,0 +1,10 @@
+# Add to compose.manager.yaml for a separate, provisioned reference pool.
+services:
+  manager:
+    devices:
+      - "${POOL_DEVICE:?Provide the exact pool mount source}:${POOL_DEVICE:?Provide the exact pool mount source}:rw"
+    volumes:
+      - type: bind
+        source: ${POOL_DIRECTORY:?Provide the existing reference pool mount}
+        target: /reference-pool
+        bind: { create_host_path: false }

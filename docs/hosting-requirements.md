@@ -132,6 +132,12 @@ app's actual resolved output limits. See the
 
 ## Before changing an existing installation
 
+Before upgrading, review the [inference relay origins](#inference-relay-origins).
+List each trusted custom Claude subscription origin and each custom Pi
+origin under its provider. Replace command-sourced Pi keys and headers
+with host-managed values, move unsupported logins off the host and check
+that Pi's credential files stay outside the brain.
+
 1. Back up Markdown and its Git/config/package files, plus persisted UI
    authority/auth/history state, native lease ledgers and manager state.
    Record image digests, installed package/SDK/runtime identities, lockfiles,
@@ -286,6 +292,58 @@ Align them with manager work bounds if changing them. Existing
 the app staging limits; these are independent of native disk capacity.
 Keep auth enabled and backend ports private behind HTTPS; native storage is
 not a replacement for authentication, worker isolation or resource limits.
+
+## Inference relay origins
+
+On this 0.45.1 host, governed and strict Claude and Pi turns use the host
+inference relay. The host keeps the inference credential and the worker
+gets a placeholder. Managed native storage is required.
+
+For a custom gateway, first verify who operates it and whether you trust
+it with the relevant login or key. Put only approved origins in the app's
+private `config/local.env`. Compose reads this file in raw mode, so omit
+quotes. Use the exact scheme, hostname and port, without a path, wildcard,
+query or fragment. These fictional entries illustrate the syntax.
+
+```dotenv
+BRAIN_UI_CLAUDE_OAUTH_ORIGINS=https://gateway.ithaca.invalid,https://pylos.ithaca.invalid:8443
+BRAIN_UI_PI_CREDENTIAL_ORIGINS=anthropic=https://gateway.ithaca.invalid;openai-codex=https://codex.ithaca.invalid
+```
+
+**[Claude subscription](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/hosting/agent-workers.md#L1690-L1699).**
+The relay uses the selected `BRAIN_UI_CLAUDE_PROFILES` profile's `baseUrl`,
+then the server's `ANTHROPIC_BASE_URL` if unset, and finally the default
+`https://api.anthropic.com`. Only that default origin is implicit. List
+each additional subscription origin in `BRAIN_UI_CLAUDE_OAUTH_ORIGINS`,
+separated by commas. An unlisted destination stops the turn before the
+host reads the login or sends the prompt.
+
+**[Claude API-key profiles](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/hosting/agent-workers.md#L1710-L1716).**
+No origin listing is needed. The same profile declaration selects the
+key and its route. The relay sends that key only there. Project settings
+that change the route cause the turn to be refused.
+
+**[Pi logins and API keys](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/hosting/agent-workers.md#L1701-L1708).**
+Each provider's built-in model origins already qualify. If `models.json`
+points a provider elsewhere, add the origin for that provider in
+`BRAIN_UI_PI_CREDENTIAL_ORIGINS`. Use `provider=origin[,origin];provider=origin`
+with commas between origins and semicolons between providers. An unlisted
+destination stops that turn before the host reads the credential. A
+[malformed entry](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/packages/ui-backend-pi/README.md#L535)
+blocks **every** relayed Pi turn.
+
+The [Pi relay](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/hosting/agent-workers.md#L1663-L1675)
+carries API keys for Anthropic Messages and OpenAI-compatible Chat
+Completions and Responses models. It also carries the `anthropic` and
+`openai-codex` logins. It refuses other APIs, other
+logins such as GitHub Copilot, provider-defined login implementations
+and keys or headers that run a command (`!command`) before worker startup.
+Keep Pi's files outside the brain. The [host checks](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/packages/ui-backend-pi/src/host-inference.ts#L437-L469)
+also refuse `auth.json` linked into the brain and a linked `models.json`
+containing a literal credential.
+
+These lists grant permission to receive credentials. They do not select
+an endpoint or grant access to [provider folders](https://github.com/schlessera/brain-kit/blob/ed602da7b2a0789731cadc8cdb85b4a8809ae34c/docs/hosting/agent-workers.md#L1718-L1727).
 
 ## Qualification, shutdown and recovery
 

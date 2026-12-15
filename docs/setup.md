@@ -24,6 +24,8 @@ into the brain. Match the content CLI to the host minimum in
   [package environment reference](https://github.com/schlessera/brain-kit/blob/main/packages/ui-server/README.md#environment)
   for provider settings. Claude subscription access uses `CLAUDE_CODE_OAUTH_TOKEN`.
   Leave `CLAUDE_CODE_PATH` unset. Keep completion credentials separate.
+  For custom Claude or Pi gateways, check the
+  [inference relay origins](hosting-requirements.md#inference-relay-origins).
 - Optional `branding/name.txt` supplies the public display name at build time.
   It is ignored by git and **included in the build**. Never put secrets there.
   Rebuild after changing it. The kit supplies the icons and default colors.

@@ -140,7 +140,7 @@ prepare a fictional content install. Only dependency preparation needs the
 registry. Save the lockfile to repeat the frozen install.
 
 ```sh
-printf '%s\n' '{"private":true,"dependencies":{"@schlessera/brain":"0.45.1"}}' > package.json
+printf '%s\n' '{"private":true,"dependencies":{"@schlessera/brain":"0.46.0"}}' > package.json
 printf '%s\n' '{}' > brain.config.json
 bun install --ignore-scripts
 bun install --frozen-lockfile --ignore-scripts

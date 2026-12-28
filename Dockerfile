@@ -25,6 +25,8 @@ COPY branding/ branding/
 RUN bun run typecheck && bun run build
 
 FROM runtime
+# Docker initializes a fresh named volume from this private mount point.
+RUN install -d -o brain -g brain -m 0700 /var/lib/brain-google
 COPY package.json bun.lock ./
 RUN bun install --production --frozen-lockfile --ignore-scripts \
     && chmod -R go-w /opt/host && rm -rf /root/.bun/install/cache

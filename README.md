@@ -134,8 +134,9 @@ server state from workers. Ownership isolation requires the later
 For a standing root-worker warning or a planned user change, read
 [worker identities and migration requirements](docs/worker-identities.md).
 The [host-uid-migration skill](.agents/skills/host-uid-migration/SKILL.md)
-guides a host operator through preparation and qualification. These documents
-do not supply separate-UID production helpers.
+guides a host operator through preparation and qualification. The [separate-UID qualification target](docs/identity-qualification.md)
+is for disposable tests only. Managed-stage and nested-process verification
+are still required.
 
 ## Google (Gmail)
 

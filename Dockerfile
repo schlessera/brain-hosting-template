@@ -25,7 +25,7 @@ COPY scripts/ scripts/
 COPY branding/ branding/
 RUN bun run typecheck && bun run build
 
-FROM runtime
+FROM runtime AS host
 COPY package.json bun.lock ./
 RUN bun install --production --frozen-lockfile --ignore-scripts \
     && chmod -R go-w /opt/host && rm -rf /root/.bun/install/cache
@@ -50,3 +50,30 @@ ENV BRAIN_UI_BUILD_REVISION=${BRAIN_UI_BUILD_REVISION}
 USER 10001:10001
 ENTRYPOINT ["/opt/host/bin/entrypoint.sh"]
 CMD ["bun", "--no-env-file", "bin/server.ts"]
+
+FROM base AS helper-build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev
+COPY identity/entry.c ./
+RUN gcc -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=3 -fstack-protector-strong \
+    -fPIE -pie -Wl,-z,relro,-z,now -o /identity entry.c
+
+# Explicit qualification target. The original host never installs a setuid file.
+FROM host AS worker-identity
+USER 0:0
+RUN groupadd -g 10002 agent && useradd -u 10002 -g agent -G brain -M -d /nonexistent agent \
+    && install -d -m 0700 /run/brain-identity \
+    && install -d -m 0755 /run/brain-identity-mounts /usr/local/lib/brain-identity \
+    && bun --no-env-file -e 'import { WORKER_FILESYSTEM_FILTER_PROGRAM as filter } from "./node_modules/@schlessera/brain-host-runtime/src/server/worker-filesystem-filter.ts"; \
+      import { WORKER_IDENTITY_SUPERVISOR as supervisor } from "./node_modules/@schlessera/brain-host-runtime/src/server/worker-identity-program.ts"; \
+      await Bun.write("/usr/local/lib/brain-identity/filter.py", filter); \
+      await Bun.write("/usr/local/lib/brain-identity/supervisor.py", supervisor)'
+COPY --chmod=0444 identity/helper.py identity/migrate.py LICENSE /usr/local/lib/brain-identity/
+COPY --from=helper-build /identity /usr/local/bin/brain-worker-identity
+RUN chown 0:10001 /usr/local/bin/brain-worker-identity && chmod 4750 /usr/local/bin/brain-worker-identity
+COPY --chmod=0555 identity/entrypoint.sh /usr/local/lib/brain-identity/entrypoint.sh
+ENTRYPOINT ["/usr/local/lib/brain-identity/entrypoint.sh"]
+CMD ["bun", "--no-env-file", "bin/server.ts"]
+ENV BRAIN_UI_WORKER_IDENTITY_HELPER=/usr/local/bin/brain-worker-identity
+USER 10001:10001
+
+FROM host

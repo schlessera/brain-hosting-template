@@ -1,0 +1,9 @@
+# Disposable qualification only. No privileged app, ptrace or SYS_ADMIN.
+services:
+  app:
+    build:
+      context: .
+      target: worker-identity
+    cap_add: [SETUID, SETGID, KILL]
+    environment:
+      BRAIN_UI_WORKER_IDENTITY_HELPER: /usr/local/bin/brain-worker-identity

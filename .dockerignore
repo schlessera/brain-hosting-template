@@ -21,3 +21,8 @@
 !scripts/check-host.ts
 !branding/.keep
 !branding/name.txt
+!identity/entry.c
+!identity/helper.py
+!LICENSE
+!identity/migrate.py
+!identity/entrypoint.sh

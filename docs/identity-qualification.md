@@ -113,11 +113,18 @@ Run the plan again before boot. It must report an already migrated layout.
 
 This transition accepts the existing app-owned layout only. It refuses
 foreign owners, nested mounts, ACLs, hard-linked files, unexpected symlinks,
-outstanding lease rows and uncheckpointed lease journals. It changes modes
-without following links or rewriting file contents. Private files stay
-private. Only relative links within the content dependency tree are allowed.
+outstanding lease rows and uncheckpointed lease journals. It sets the selected brain root to 2775. Within it, only group-readable
+files and group-readable, traversable directories can gain group writes.
+Owner-only files and subdirectories stay private. It changes modes without
+following links or rewriting file contents. Only relative links within the content dependency tree are allowed.
 Refusal or an interrupted change requires inspection before proceeding.
 The marker is written after validation. No recursive migration runs at boot.
+The migration test starts two new containers for each volume type. In each
+one the real governed worker must append to a shared note while the app can
+still read its private fixtures. This exercises the worker through the
+installed helper. A full application restart and managed storage rollback
+remain separate checks.
+
 For a rehearsal rollback, quiesce writers and return the entire disposable
 copy to its recorded cold state with the original image, modes and matching
 manager settings. Preserve any subsequent work separately.

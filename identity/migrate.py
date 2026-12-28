@@ -57,10 +57,14 @@ def target(path, info, directory):
     require(not mode & 0o002, "world-writable input")
     if path == STATE or path.startswith(STATE + "/"):
         return 0o700 if directory else mode & 0o700
-    if directory:
+    if path == BRAIN:
         return 0o2775
-    # Keep read-only objects read-only and intentionally private files private.
-    return mode | ((mode & 0o700) >> 3) if mode & 0o040 else mode
+    # Grant group writes only for already shared, owner-writable entries.
+    # Preserve private subdirectories and never add world or execute bits.
+    shared = 0o050 if directory else 0o040
+    if mode & shared != shared:
+        return mode
+    return mode | ((mode & 0o200) >> 3) | (stat.S_ISGID if directory else 0)
 
 
 def inspect(path, fd, directory, rows):

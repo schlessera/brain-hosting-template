@@ -1,0 +1,9 @@
+# Optional. Keep BRAIN_UI_GOOGLE_TOKEN_KEY in the app-only config/local.env.
+services:
+  app:
+    environment:
+      BRAIN_UI_GOOGLE_HOME: /var/lib/brain-google
+    volumes:
+      - google-home:/var/lib/brain-google
+volumes:
+  google-home:

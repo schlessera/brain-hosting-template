@@ -61,6 +61,38 @@ verified under [the container checks](https://github.com/schlessera/brain-hostin
 The app and workers share one non-root UID. See the
 [limits and migration requirements](worker-identities.md).
 
+## Optional Google storage
+
+Leave the Google settings unset and use the base Compose file to run without
+Google. To connect Gmail, first read the [Google setup and key custody guide](https://github.com/schlessera/brain-kit/blob/1a8615f41f782280889034b5f56a61afe092767d/docs/hosting/google.md#the-host-the-credential-home-and-its-key)
+and prepare your [privacy statement](google-privacy.md).
+
+1. Generate a key with `openssl rand -base64 32`. Save it in your secret
+   store and add `BRAIN_UI_GOOGLE_TOKEN_KEY` with that literal value (at
+   least 32 characters) to the app's private `config/local.env` only. Keep
+   it out of Compose interpolation, builds, logs and volume backups.
+2. Add `-f compose.google.yaml` after `-f compose.yaml` every time you manage
+   the app. Recreate it. Only the app gets the `google-home` named volume
+   at `BRAIN_UI_GOOGLE_HOME=/var/lib/brain-google`. A new volume inherits
+   owner 10001:10001 and mode 0700 from the image. Verify these with
+   `stat -c '%u:%g:%a' /var/lib/brain-google` in the container before
+   connecting. Preserve the Compose project name and the volume when
+   replacing containers. Never use `down -v` on this project.
+3. Follow [Connect](https://github.com/schlessera/brain-kit/blob/1a8615f41f782280889034b5f56a61afe092767d/docs/hosting/google.md#connect)
+   as the app user in the app container, with the same home and key.
+   Keep the client file private and remove it after connecting.
+4. Follow [backup and restore](https://github.com/schlessera/brain-kit/blob/1a8615f41f782280889034b5f56a61afe092767d/docs/hosting/google.md#backups).
+   You can omit the volume and reconnect. If you back it up, protect the
+   copy as a live grant, recover its matching key separately and never
+   restore it over a disconnect. Keep the Google ledger with the UI database.
+
+On a disposable host with the [worker profile](worker-probe.md) set, run
+`sh tests/google-home.sh brain-host /path/to/brain-kit` from the host checkout.
+The second argument supplies the matching 0.46.0 offline test helpers from
+git. The check uses fresh containers, fictional credentials and a test storage
+broker for the unconfigured boot. Run the separate native storage checks
+before relying on the host.
+
 ## Browser assets
 
 The build writes `dist/index.html`, `dist/manifest.webmanifest` and
@@ -75,7 +107,7 @@ names and types cannot establish that the contents are valid tracks.
 The [client](../src/client.tsx) enables the package's durable local recorder.
 Cached cold capture requires brain-kit 0.41.0 or later, a secure browser
 context with recording and storage support, and a completed online install.
-The host pins 0.45.1 across packages. The build precaches the shell and
+The host pins 0.46.0 across packages. The build precaches the shell and
 its assets. The SDK keeps API responses out of Cache Storage and uses
 [offline.html](../public/offline.html) as a last resort.
 

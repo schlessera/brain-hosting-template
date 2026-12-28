@@ -52,7 +52,7 @@ still require qualification.
 
 ## Installed app and sharing
 
-This host pins brain-kit **0.45.1**. The [build](scripts/build.ts) gets
+This host pins brain-kit **0.46.0**. The [build](scripts/build.ts) gets
 the SVG and ICO favicons, Apple touch icon, install icons and fixed manifest
 colors from the installed UI kit. Those exports first shipped in 0.41.0.
 Rebuild to pick up updated artwork. Keep your optional display name in
@@ -139,10 +139,11 @@ do not supply separate-UID production helpers.
 
 ## Google (Gmail)
 
-A host can connect one Google account and let its chats read and change that
+[Set up the optional credential volume](docs/setup.md#optional-google-storage)
+before connecting. A host can connect one Google account and let its chats read and change that
 account's Gmail through brain-kit's Google host tools. Setting it up, and what
 the host keeps, who receives the mail and what disconnect cannot reach, are in
-[brain-kit's Google guide](https://github.com/schlessera/brain-kit/blob/c371e2b2829498c32648163e9e2dc019964069ce/docs/hosting/google.md).
+[brain-kit's Google guide](https://github.com/schlessera/brain-kit/blob/1a8615f41f782280889034b5f56a61afe092767d/docs/hosting/google.md).
 
 A host that connects Gmail publishes a privacy policy and Google's Limited Use
 statement. [`docs/google-privacy.md`](docs/google-privacy.md) is a template for

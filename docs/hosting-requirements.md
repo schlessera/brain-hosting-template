@@ -1,6 +1,6 @@
 # Hosting requirements and deployment
 
-The [host build](setup.md) pins brain-kit 0.45.1. The
+The [host build](setup.md) pins brain-kit 0.46.0. The
 [service instructions](#configure-and-start-the-released-services) use
 that release. The earlier 0.43.x notes below explain upgrade requirements
 for existing hosts. The [generated-host specification](decisions/generated-host.md)
@@ -279,7 +279,7 @@ after the upgrade cannot substitute for the pre-upgrade rollback backup.
 
 ## Configure and start the released services
 
-The generated image installs `@schlessera/brain-host-runtime@0.45.1`
+The generated image installs `@schlessera/brain-host-runtime@0.46.0`
 alongside the other [host packages](../package.json). Since 0.45.0 this
 package supplies `brain-native-store`. On 0.43.x and 0.44.x the launcher
 came from `@schlessera/brain-ui-sdk`. Keep the SDK for the app. When
@@ -520,7 +520,7 @@ Keep the pool and its manager records together in stopped backups.
 
 ## Inference relay origins
 
-On this 0.45.1 host, governed and strict Claude and Pi turns use the host
+On this 0.46.0 host, governed and strict Claude and Pi turns use the host
 inference relay. The host keeps the inference credential and the worker
 gets a placeholder. Managed native storage is required.
 

@@ -5,7 +5,8 @@ FROM base AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bubblewrap util-linux coreutils git ca-certificates iproute2 btrfs-progs python3 \
     imagemagick-7.q16=8:7.1.1.43+dfsg1-1+deb13u15 poppler-utils=25.03.0-5+deb13u4 \
-    chromium=156.0.8078.149-1~deb13u1 chromium-sandbox fontconfig \
+    chromium=156.0.8078.159-1~deb13u1 chromium-common=156.0.8078.159-1~deb13u1 \
+    chromium-sandbox=156.0.8078.159-1~deb13u1 fontconfig \
     fonts-noto-core fonts-noto-color-emoji fonts-dejavu-core fonts-liberation \
     && fc-cache -f && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 10001 brain && useradd -u 10001 -g brain -d /state/home brain \

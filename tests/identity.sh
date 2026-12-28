@@ -4,6 +4,7 @@ set -eu
 image=${1:?Supply the local worker-identity target}
 profile=${WORKER_SECCOMP_PROFILE:?Select the app seccomp file}
 test -f "$profile"
+sh tests/identity-bootstrap.sh "$image"
 sh tests/identity-view.sh "$image"
 test "$(docker image inspect "$image" --format '{{.Config.User}}')" = 10001:10001
 container=$(docker run -d --init --pull never --network none \

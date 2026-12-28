@@ -21,8 +21,9 @@ are obsolete. The published package owns the
 The [candidate overlay](../compose.identity.yaml) selects the target and
 pins the helper environment. With Docker's non-root user and all other
 capabilities dropped, only SETUID, SETGID and KILL are in the bounding set.
-Inspect the actual process sets. The entrypoint rejects active app capabilities
-or a cleared helper setting. There is no SYS_ADMIN, host PID access, general
+Inspect the actual process sets. The entrypoint requires all four active,
+permitted, inheritable and ambient capability fields to be zero, exactly those
+three bounding bits and the configured helper path. There is no SYS_ADMIN, host PID access, general
 root command, host daemon or shared-UID retry. Changing the bounding set
 affects other setuid programs too. Audit the entire installed image and
 requalify the browser sandbox before considering deployment.
@@ -67,7 +68,9 @@ sh tests/identity.sh brain-host:identity
 
 The tests use only temporary fixtures and no network. Check the installed
 UID and file permissions, real package probes for both profiles, populated
-private mounts, post-exit reads, protocol refusals, cancellation, nested PID
+private mounts, post-exit reads, refusal with a live writer or exhausted
+recovery budget, release of the recovery reservation, protocol refusals,
+cancellation, server loss while the start gate is closed, nested PID
 freeze and resume, supervision loss, server death and cleanup. An inability
 to create the nested namespace leaves qualification incomplete. Inspect the
 effective AppArmor policy and kernel record. Keep the enforcement in place.

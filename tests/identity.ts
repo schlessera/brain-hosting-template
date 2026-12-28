@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 import {
-  launchAgentWorker, prepareWorkerSandbox, probeWorkerHost, recoveredWorkerFile, WORKER_STATE,
+  hostOutputStagingLimits, launchAgentWorker, prepareWorkerSandbox, probeWorkerHost,
+  processStateLedger, recoveredWorkerFile, WORKER_STATE,
 } from "@schlessera/brain-host-runtime/internal";
 
 const brainPath = "/store/brain";
@@ -41,6 +42,8 @@ function launch(program: string, populateState?: (path: string) => void) {
 const sentinel = "/state/home/sentinel";
 writeFileSync(sentinel, "Ithaca", { mode: 0o600 });
 assert.equal(readFileSync(sentinel, "utf8"), "Ithaca");
+const ledger = processStateLedger();
+const baseline = ledger.outputStagingHeld;
 const { worker, output } = launch(`
 import os, re, pathlib
 P = pathlib.Path
@@ -61,6 +64,10 @@ private = P(os.environ["HOME"], "private")
 private.mkdir(mode=0o700)
 (private/"result").write_text("Odysseus")
 (private/"result").chmod(0o600)
+(private/"link").symlink_to("/state/home/sentinel")
+(private/"source").write_text("Circe")
+os.link(private/"source", private/"alias")
+os.mkfifo(private/"fifo", 0o600)
 print("Odysseus")
 `, root => writeFileSync(root + "/seed", "Athena", { mode: 0o660 }));
 try {
@@ -71,14 +78,27 @@ try {
   assert.equal(worker.turnTemp!.space().total, bytes);
   const path = worker.state!.root + "/private/result";
   assert.throws(() => readFileSync(path), { code: "EACCES" });
+  const { budgetBytes } = hostOutputStagingLimits();
+  const busy = ledger.reserve(undefined, undefined, { allowanceBytes: budgetBytes - baseline, budgetBytes });
+  try {
+    assert.throws(() => recoveredWorkerFile(path, 100), /worker_identity_recovery_capacity_unavailable/);
+  } finally {
+    busy.release();
+  }
   assert.equal(recoveredWorkerFile(path, 100)?.toString(), "Odysseus");
+  assert.equal(ledger.outputStagingHeld, baseline + bytes);
+  for (const name of ["link", "source", "alias", "fifo"])
+    assert.throws(() => recoveredWorkerFile(worker.state!.root + "/private/" + name, 100));
+  assert.equal(recoveredWorkerFile(sentinel, 100), undefined);
   assert.throws(() => recoveredWorkerFile(path, 2));
   assert.equal(recoveredWorkerFile(worker.turnTemp!.root + "/result", 100)?.toString(), "Ithaca");
-  console.log("private denial, writes, descriptors, bounded post-exit recovery passed");
+  assert.equal(ledger.outputStagingHeld, baseline + 2 * bytes);
+  console.log("private denial, writes, descriptors, bounded post-exit recovery and budgets passed");
 } finally {
   worker.state?.close();
   worker.turnTemp?.close();
 }
+assert.equal(ledger.outputStagingHeld, baseline);
 const [out, err] = await output;
 assert.equal(err, "");
 assert.equal(out, "Odysseus\n");
@@ -108,7 +128,33 @@ await until(() => !liveWorkers().length, "setup cancellation left a worker");
 assert.ok(!existsSync(brainPath + "/not-started"));
 
 const nestedPid = process.argv[2] === "nested";
-for (const mode of ["freeze", "supervisor", "disconnect", "server"] as const) {
+if (!nestedPid) {
+  const pulse = brainPath + "/live";
+  const { worker: live, output } = launch(`
+import os, time
+path = os.environ["HOME"] + "/voyage"
+with open(path, "w") as f: f.write("Ithaca")
+os.chmod(path, 0o600)
+with open("${pulse}", "w") as f: f.write("ready")
+while True: time.sleep(.02)`);
+  const outcome = live.exited.then(code => "code " + code, error => String(error));
+  try {
+    await until(() => existsSync(pulse), "live writer did not start");
+    const path = live.state!.root + "/voyage";
+    assert.throws(() => recoveredWorkerFile(path, 100));
+    assert.match(await outcome, /recovery_before_termination/);
+    await until(() => !liveWorkers().length, "recovery left a writer");
+    assert.equal(recoveredWorkerFile(path, 100)?.toString(), "Ithaca");
+  } finally {
+    live.state?.close();
+    live.turnTemp?.close();
+  }
+  assert.equal((await output)[1], "");
+  assert.equal(ledger.outputStagingHeld, baseline);
+  console.log("Recovery refused with a live writer and succeeded only after termination");
+}
+for (const mode of ["freeze", "supervisor", "disconnect", "server", "setup"] as const) {
+  if (mode === "setup" && nestedPid) continue;
   const pulse = brainPath + "/" + mode + (nestedPid ? "-nested" : "");
   const nested = `import time
 with open('${pulse}', 'a') as f:
@@ -117,13 +163,19 @@ with open('${pulse}', 'a') as f:
 child=subprocess.Popen(['/usr/bin/unshare','--user','--map-root-user','--pid','--fork','--mount-proc','/usr/bin/python3','-I','-S','-c',${JSON.stringify(nested)}])
 raise SystemExit(child.wait())` : nested;
   const size = () => existsSync(pulse) ? statSync(pulse).size : 0;
-  if (mode === "server") {
+  if (mode === "server" || mode === "setup") {
+    const duringSetup = mode === "setup";
+    const command = duringSetup ? 'open("not-started","w")' : program;
     const server = Bun.spawn([process.execPath, "--no-env-file", "-e", `
       import { launchAgentWorker, WORKER_STATE } from "@schlessera/brain-host-runtime/internal";
       const worker = launchAgentWorker({
         brainPath: ${JSON.stringify(brainPath)}, sandbox: ${JSON.stringify(sandbox)},
         env: { HOME: WORKER_STATE }, stateBytes: ${bytes}, turnTempBytes: ${bytes},
-        command: ["/usr/bin/python3","-I","-S","-c",${JSON.stringify(program)}],
+        ${duringSetup ? `populateState() {
+          require("node:fs").writeFileSync(${JSON.stringify(pulse)}, "setup-ready");
+          Bun.sleepSync(30000);
+        },` : ""}
+        command: ["/usr/bin/python3","-I","-S","-c",${JSON.stringify(command)}],
       });
       worker.stdin.end();
       worker.stdout.resume();
@@ -134,7 +186,7 @@ raise SystemExit(child.wait())` : nested;
       await until(() => size() > 2, "server child never started writing");
     } finally {
       server.kill("SIGKILL");
-      await server.exited;
+      assert.equal(await server.exited, 137);
     }
   } else {
     const { worker: running, output } = launch(program);
@@ -170,5 +222,6 @@ raise SystemExit(child.wait())` : nested;
   const stopped = size();
   await Bun.sleep(160);
   assert.equal(size(), stopped, "surviving nested writer");
+  assert.ok(!existsSync(brainPath + "/not-started"));
   console.log(mode, nestedPid ? "terminated the nested writer" : "terminated the writer");
 }

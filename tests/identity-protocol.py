@@ -43,3 +43,26 @@ denied("signal", dict(request, signal="KILL"), "No such file")
 denied("mounts", request, "unexpected_descriptors", True)
 denied("cleanup", request, "unexpected_descriptors", True)
 print("Refused malformed identity, unrelated peer, stale PID, unknown launch and unexpected descriptors")
+
+denied("view", request, "unexpected_descriptors", True)
+denied("view", request, "No such file")
+# An otherwise identical request on a socket made by a different parent
+# must be rejected at entry, without a protocol reply or any descriptors.
+local, remote = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+with local, remote:
+    local.settimeout(8)
+    local.send(json.dumps(request).encode())
+    peer = os.fork()
+    if peer == 0:
+        local.close()
+        fd = remote.fileno()
+        child = subprocess.run([HELPER, "--brain-worker-identity-v1", "view", str(fd)],
+                               pass_fds=(fd,), env={}, stdin=subprocess.DEVNULL, timeout=8)
+        os._exit(0 if child.returncode == 125 else 1)
+    remote.close()
+    assert os.waitpid(peer, 0) == (peer, 0)
+    try:
+        assert local.recvmsg(65537, 512)[:2] == (b"", [])
+    except ConnectionResetError:
+        pass
+print("View refused an unrelated socket owner and request descriptors")

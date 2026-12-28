@@ -426,7 +426,12 @@ def launch(connection, request, token, record, fds):
             flag in options for flag in ("--args", "--cap-add", "--userns", "--pidns")):
         refuse("launcher_authority")
     if "view" in request:
-        refuse("unsupported_view")
+        path = request["view"]
+        if (not isinstance(path, str) or "\0" in path or not path.startswith("/") or
+                any(part in ("", ".", "..") for part in path.split("/")[1:]) or
+                not any(options[i:i + 3] == ["--bind", path, path] for i in range(len(options) - 2))):
+            refuse("unauthorized_view")
+        record["view"] = path
     if request.get("gateFd") == request.get("statusFd"):
         refuse("shared_status_gate")
     for key, flag in (("statusFd", "--json-status-fd"), ("gateFd", "--block-fd")):
@@ -489,6 +494,19 @@ def mounts(connection, request, token, record):
     roots = request.get("roots")
     if not isinstance(roots, list) or len(roots) > 2 or len(roots) != len(record.get("roots", [])):
         refuse("substituted_root_count")
+    inspect_worker(connection, value, record, roots)
+
+
+def view(connection, request, record):
+    # The caller selects neither the path nor a new member of the worker tree.
+    if not record.get("view") or not record.get("worker") or record["worker"] != request.get("worker"):
+        refuse("unauthorized_view")
+    inspect_worker(connection, worker(record), record)
+
+
+def inspect_worker(connection, value, record, roots=None):
+    # Only the worker-UID child follows /proc/<pid>/root. A view has one
+    # directory handle, even for launches with no bounded roots.
     initial_pid_namespace = os.stat("/proc/self/ns/pid").st_ino
     parent, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     inspector = os.fork()
@@ -501,6 +519,13 @@ def mounts(connection, request, token, record):
             same(value)
             if os.stat("/proc/%s/ns/pid" % value["pid"]).st_ino == initial_pid_namespace:
                 refuse("wrong_pid_namespace")
+            if roots is None:
+                fd = os.open("/proc/%s/root%s" % (value["pid"], record["view"]),
+                             os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                info = os.fstat(fd)
+                same(value)
+                send(child, {"dev": info.st_dev, "ino": info.st_ino}, [fd])
+                os._exit(0)
             for root in roots:
                 name, path, size = root.get("name"), root.get("path"), root.get("bytes")
                 if name not in ROOTS or name in seen or path != ROOTS[name] or type(size) is not int or size <= 0:
@@ -537,6 +562,14 @@ def mounts(connection, request, token, record):
         result = json.loads(data)
         if flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC) or len(data) > MAX_PACKET or status or result.get("ok") is not True:
             refuse(result.get("reason", "inspector_failed"))
+        if roots is None:
+            if len(fds) != 1:
+                refuse("inspector_handles")
+            info = os.fstat(fds[0])
+            if not stat.S_ISDIR(info.st_mode) or (info.st_dev, info.st_ino) != (result["dev"], result["ino"]):
+                refuse("inspector_substituted_handle")
+            send(connection, {"dev": info.st_dev, "ino": info.st_ino}, fds)
+            return
         if len(fds) != len(roots) or len(result.get("roots", [])) != len(roots):
             refuse("inspector_handles")
         for receipt, fd in zip(result["roots"], fds):
@@ -770,6 +803,8 @@ def main():
             launch(connection, request, token, record, fds)
         elif operation == "mounts":
             mounts(connection, request, token, record)
+        elif operation == "view":
+            view(connection, request, record)
         elif operation == "signal":
             signal_tree(connection, request, record)
         elif operation == "reader":

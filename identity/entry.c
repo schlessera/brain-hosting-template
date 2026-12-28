@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
         argc != 4 || strcmp(argv[1], "--brain-worker-identity-v1") ||
         (strcmp(argv[2], "launch") && strcmp(argv[2], "mounts") &&
          strcmp(argv[2], "reader") && strcmp(argv[2], "signal") &&
-         strcmp(argv[2], "cleanup")) ||
+         strcmp(argv[2], "view") && strcmp(argv[2], "cleanup")) ||
         strspn(argv[3], "0123456789") != strlen(argv[3]))
         return 125;
 

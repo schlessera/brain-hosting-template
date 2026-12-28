@@ -39,6 +39,13 @@ pipes. The inspector and bounded post-exit reader drop to the worker before
 accessing its private files. Root-owned launch records and PID start times
 bind signalling and cleanup to the original tree.
 
+A governed launch with provider folders records its own normalized brain
+self-bind. After mount acquisition, only the original coordinator can request
+that view for the recorded worker. A worker-UID inspector opens a single
+directory through the gated worker's root. The coordinator holds the handle
+until the server finishes checking the mount, masks and private index. Release
+while the handle is held is refused by the installed coordinator.
+
 Only the packaged non-delegated cgroup topology is accepted. Require the
 existing rlimits and inspect status for unenforced CPU, memory and PID limits.
 Recovery follows verified owned-tree termination and owned I/O cleanup. It
@@ -64,6 +71,13 @@ private mounts, post-exit reads, protocol refusals, cancellation, nested PID
 freeze and resume, supervision loss, server death and cleanup. An inability
 to create the nested namespace leaves qualification incomplete. Inspect the
 effective AppArmor policy and kernel record. Keep the enforcement in place.
+
+The [provider-folder test](../tests/identity-view.sh) can also run separately
+with the same image and profile. It injects invalid inputs in throwaway
+container layers. Each refusal must precede the payload marker. An unmodified
+container must run the masked turn as the worker, see an empty masked folder
+and read the exact private index. This checks an ordinary governed launch.
+It cannot certify a native stage.
 
 For [managed storage](native-store.md) add `"workerUid": 10002` alongside
 `appUid` and `appGid` in the manager's private copy of the example. The

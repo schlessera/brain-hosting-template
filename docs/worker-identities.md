@@ -28,8 +28,8 @@ set `BRAIN_UI_WORKER_IDENTITY_HELPER` on 0.43.1 and
 expect a UID switch. A plain `setpriv` wrapper cannot implement the selected
 cross-UID mount access, cancellation and recovery contract.
 
-This document defines preparation and evidence. It is not an executable or
-tested ownership migration, and the template remains a placeholder.
+The [offline candidate](identity-qualification.md) packages a helper and
+stopped-volume migration for qualification. The template remains a placeholder.
 
 ## Settle the infrastructure before implementation
 

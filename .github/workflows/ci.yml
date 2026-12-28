@@ -56,7 +56,15 @@ jobs:
       - name: Verify the generated image build revision
         working-directory: host
         run: |
+          chmod 600 bin/server.ts config/host-requirements.ts public/manifest.webmanifest public/offline.html
           docker build -t brain-host:local .
+          for uid in 10001 10002; do
+            docker run --rm --pull never --network none --cap-drop ALL --user "$uid:$uid" \
+              --entrypoint sh brain-host:local -ec '
+                for file in bin/server.ts config/host-requirements.ts dist/manifest.webmanifest dist/offline.html; do
+                  test -r "$file" && test ! -w "$file" && test "$(stat -c %u "$file")" = 0 || exit 1
+                done'
+          done
           local_revision=$(docker run --rm --pull never --network none --cap-drop ALL \
             brain-host:local printenv BRAIN_UI_BUILD_REVISION)
           [[ "$local_revision" =~ ^[0-9a-f]{64}$ ]]

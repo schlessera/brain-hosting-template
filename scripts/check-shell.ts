@@ -8,7 +8,7 @@ const reviewed = new Map<string, string>([
   [".dockerignore", "778db74b3c1ca9e74301349eb58e7361cba80b6a913ac2c183047f5ff8b627f4"],
   [".env.example", "f34acab11e30acb2498b7203800250ff12c4509536b9c9969f0ab314160ae915"],
   [".gitignore", "e94148cd59a8d7f6db4e92191a2483e425eec74a3868d876b50e30ebcdf1bfcc"],
-  ["Dockerfile", "d3c6f97e5341a9b3e2dea461c1f3eef181706eab7689875de6ea5919e54d39b2"],
+  ["Dockerfile", "6cf24b46b554d2d0479e9d85725426978f35aa9a85df9a77fa97af25847432c6"],
   ["bin/boot-report.ts", "9ef2b5f690dad440d2483fdcb1db1c9acd3c12ffc3e96b913b44b2dd871025c1"],
   ["bin/entrypoint.sh", "7d7188c1d0332bd0ee5e1a9d05c34b1744a26641c44129575c501b401a8095ae"],
   ["bin/server.ts", "9b6081ce46f0003638f468456d83cf1958fb5b6b931f9f276cf590075344bf73"],

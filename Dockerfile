@@ -34,6 +34,9 @@ COPY --from=build /opt/host/config/ config/
 COPY --from=build /opt/host/bin/ bin/
 COPY config/image-policy.xml /etc/ImageMagick-7/policy.xml
 COPY --chmod=0555 bin/entrypoint.sh bin/
+# COPY preserves a private checkout's 0600 files. The app must be able to
+# read the immutable host entries without gaining write access to them.
+RUN chmod -R a+rX,go-w bin config dist package.json bun.lock /etc/ImageMagick-7/policy.xml
 ENV NODE_ENV=production HOME=/state/home HOST=0.0.0.0 PORT=3000 \
     BRAIN_PATH=/store/brain DB_PATH=/state/brain-ui.db \
     BRAIN_UI_NATIVE_BRAIN_SOCKET=/run/brain-native/store.sock
